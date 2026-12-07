@@ -5,7 +5,7 @@ Choose **Open Files** from the Baker menu. Drop images and PDFs into the workspa
 1. Add up to 50 items.
 2. For documents, choose **PDF**, **Markdown** (initial format) or **LaTeX** under **Source output**.
 3. Choose **Convert Files**, or **Import Images** for an image-only queue. Baker processes one file at a time.
-4. Document exports save automatically to your save folder. Choose **Open** to view a result or **Save As…** for another copy.
+4. Document exports save automatically to your save folder. Choose **Open** to view a result or **Save As…** for another copy. To locate the result on disk, right-click its row and choose **Reveal in Finder**.
 
 Images are copied into capture history. Choose **Formula** beside an imported image to recognise it. Original files stay in place.
 

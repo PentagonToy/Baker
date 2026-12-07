@@ -384,7 +384,14 @@ struct FilesWorkspace: View {
                             .disabled(model.busy || inbox.running)
                     }
                     if let capture = file.capture { Button("Formula") { model.selectCapture(capture, action: .formula) }.disabled(model.busy) }
-                }.padding(.vertical, 4)
+                }
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+                .contextMenu {
+                    if file.phase == .ready, let export = file.export {
+                        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([export]) }
+                    }
+                }
             }.scrollContentBackground(.hidden).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 10))
             if !inbox.message.isEmpty {
                 Text(inbox.message).font(BakerTypography.supporting).foregroundStyle(.secondary)
