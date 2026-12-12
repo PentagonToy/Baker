@@ -112,7 +112,7 @@ final class Workbench: ObservableObject {
     var preferredLatexStyle: LatexCopyStyle {
         LatexCopyStyle(rawValue: preferences[PreferenceKeys.formulaLatexStyle]) ?? .bare
     }
-    var onImageReady: (() -> Void)?
+    var onImageReady: ((CaptureRecord, NSScreen?) -> Void)?
     var onCaptureVisibility: ((Bool) -> Void)?
 
     init(captureDirectory: URL? = nil, clipboard: NSPasteboard = .general, defaults: UserDefaults = .standard) {

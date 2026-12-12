@@ -86,9 +86,9 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         let menu = NSMenu(title: "Baker")
         menu.delegate = self
         statusItem.menu = menu
-        model.onImageReady = { [weak self] in
+        model.onImageReady = { [weak self] record, screen in
             guard let self, !self.model.formulaCapturePending else { return }
-            self.showPreview()
+            self.overlays.show(record, on: screen)
         }
         model.onEditResult = { [weak self] in self?.showResult() }
         model.onFormulaReady = { [weak self] id in

@@ -13,7 +13,7 @@ Choose a capture action from Baker’s menu-bar icon. Drag to select an area; Es
 
 Text copies automatically when **Settings → Capture → Copy recognised text** is enabled. Formula always copies the selected format. Its result appears below the Baker icon. Choose **Workspace** for the original image, editing and history. Both save the source in history without a thumbnail. Baker warms text recognition after launch; the first use can still take longer.
 
-Image thumbnails fit without cropping and follow the pointer to the active monitor. Use the arrow on the topmost preview to move the stack to the opposite edge. Baker remembers the chosen side. The stack moves gently between displays and stays in place during a drag.
+Image thumbnails fit without cropping. They first appear on the captured display and then follow the pointer to the active monitor. Use the arrow on the topmost preview to move the stack to the opposite edge. Baker remembers the chosen side. The stack moves gently between displays and stays in place during a drag.
 
 Hover over an image thumbnail to copy, save, pin or recognise it. Scroll through a pinned image and pinch to zoom. **Save** confirms the file in the capture folder and closes the thumbnail. For another destination, use **Save a Copy As…** in the context menu.
 

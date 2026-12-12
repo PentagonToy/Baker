@@ -99,10 +99,10 @@ final class CaptureOverlayController {
         updatePositionControl()
         updatePointerMonitoring()
     }
-    func show(_ record: CaptureRecord) {
-        Task { await present(record) }
+    func show(_ record: CaptureRecord, on captureScreen: NSScreen? = nil) {
+        Task { await present(record, on: captureScreen) }
     }
-    private func present(_ record: CaptureRecord, replacing: UUID? = nil) async {
+    private func present(_ record: CaptureRecord, on captureScreen: NSScreen? = nil, replacing: UUID? = nil) async {
         do {
             let thumbnail = try await model.thumbnail(record)
             guard model.captures.contains(where: { $0.id == record.id }) else { return }
@@ -114,7 +114,10 @@ final class CaptureOverlayController {
             panel.hasShadow = true; panel.level = .floating; panel.hidesOnDeactivate = false
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
             panel.contentView = CaptureHostingView(rootView: CaptureCardView(model: model, position: position, record: record, thumbnail: thumbnail, edit: { [weak self] in self?.edit(record) }, dismiss: { [weak self] in self?.dismiss(record.id) }, discard: { [weak self] in self?.discard(record) }))
-            if replacing == nil { screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main }
+            if replacing == nil {
+                screen = captureScreen.flatMap { candidate in NSScreen.screens.first { $0 == candidate } }
+                    ?? CaptureService.pointerDisplayRegion()?.screen
+            }
             cards.insert((record.id, panel), at: min(slot, cards.count))
             panel.alphaValue = 0
             if let frame = screen?.visibleFrame ?? NSScreen.main?.visibleFrame {

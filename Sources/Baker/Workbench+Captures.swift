@@ -104,7 +104,7 @@ extension Workbench {
             }
         }
     }
-    func accept(_ stored: StoredCapture, notify: Bool = true) async throws {
+    func accept(_ stored: StoredCapture, notify: Bool = true, previewScreen: NSScreen? = nil) async throws {
         try Task.checkCancellation()
         guard !shuttingDown else { throw CancellationError() }
         let url = captureURL(stored.record)
@@ -117,7 +117,7 @@ extension Workbench {
         imageURL = url; image = loaded; activeCaptureID = stored.record.id
         text = ""; latex = ""; unicode = ""; unicodeMessage = ""; format = .text
         status = "Capture saved."
-        if notify { onImageReady?() }
+        if notify { onImageReady?(stored.record, previewScreen) }
         historyNeedsMaintenance = true
     }
     func saveEditedCapture(_ image: CGImage, vector: CaptureSVG? = nil, replacing record: CaptureRecord) async throws -> CaptureRecord {
@@ -139,9 +139,9 @@ extension Workbench {
         try await accept(stored)
         return stored.record
     }
-    func importImage(_ image: CGImage, notify: Bool = true, asFormula: Bool = false) async throws {
+    func importImage(_ image: CGImage, notify: Bool = true, asFormula: Bool = false, previewScreen: NSScreen? = nil) async throws {
         let stored = try await captureStore.add(image: image, asFormula: asFormula)
-        try await accept(stored, notify: notify)
+        try await accept(stored, notify: notify, previewScreen: previewScreen)
     }
     func pasteImage(recogniseText: Bool = false) {
         guard !busy, !shuttingDown else { return }
@@ -191,7 +191,10 @@ extension Workbench {
                 self.importTask = Task {
                     defer { self.importTask = nil }
                     do {
-                        try await self.importImage(frame.image, notify: action == .image, asFormula: action == .formula || action == .unicode)
+                        try await self.importImage(
+                            frame.image, notify: action == .image,
+                            asFormula: action == .formula || action == .unicode, previewScreen: frame.region.screen
+                        )
                         if !window && !scrolling && !fullScreen && !reuseArea, let area = RepeatCaptureArea(region: frame.region) {
                             area.save(defaults: self.preferences.defaults); self.previousArea = area
                         }
