@@ -35,7 +35,7 @@ Task { @MainActor in
   while session.resourceState["pendingWork"] as? Bool == true {try! await Task.sleep(for:.milliseconds(10))}
   if !selecting {
    let host=NSHostingView(rootView:ScanSetup(session:session));host.frame=NSRect(x:0,y:0,width:620,height:440);host.layoutSubtreeIfNeeded()
-   func segments(_ v:NSView)->[NSSegmentedControl] {(v as? NSSegmentedControl).map {[$0]} ?? v.subviews.flatMap(segments)}
+   @MainActor func segments(_ v:NSView)->[NSSegmentedControl] {(v as? NSSegmentedControl).map {[$0]} ?? v.subviews.flatMap(segments)}
    let control=segments(host).first {$0.segmentCount==3}!
    precondition((0..<3).map {control.label(forSegment:$0) ?? ""} == ["→","↓","Click"] && control.segmentDistribution == .fillEqually)
    let bitmap=host.bitmapImageRepForCachingDisplay(in:host.bounds)!;host.cacheDisplay(in:host.bounds,to:bitmap)
@@ -61,6 +61,28 @@ Task { @MainActor in
   precondition(try! Data(contentsOf:manifest) == original, "Cancel must preserve captured pages")
   print("PASS: cancellation drains \(selecting ? "selection":"setup"), closes once and cannot reopen")
  }
- print("Passed scan session cancellation checks without capture or reader input");exit(0)
+ let draft = try! ScanDocument(directory: root.appendingPathComponent("page-selection"))
+ let pixels = CGContext(data: nil, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 0,
+    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+ let image = pixels.makeImage()!
+ let first = try! await draft.append(image)!
+ let middle = try! await draft.append(image)!
+ let last = try! await draft.append(image)!
+ let session = ScanSession(draft: draft, saveDirectory: root, languages: [], ended: {}, saved: { _ in
+    preconditionFailure("Page selection must not save")
+ })
+ session.start(resume: true)
+ while session.resourceState["pendingWork"] as? Bool == true { try! await Task.sleep(for: .milliseconds(10)) }
+ session.selected = last.id
+ session.removePage(middle.id)
+ while session.working { try! await Task.sleep(for: .milliseconds(10)) }
+ precondition(session.pages.map(\.id) == [first.id, last.id] && session.selected == last.id,
+    "The confirmation removes its original page even if selection changes")
+ session.removePage(last.id)
+ while session.working { try! await Task.sleep(for: .milliseconds(10)) }
+ precondition(session.selected == first.id, "Removing the last selected page selects its neighbour")
+ await session.close()
+ print("Passed scan session cancellation and page selection checks without capture or reader input")
+ exit(0)
 }
 app.run()

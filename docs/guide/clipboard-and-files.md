@@ -1,6 +1,6 @@
-# Clipboard & Files
+# Files and PDF conversion
 
-Choose **Open Files** from the Baker menu. Drop images and PDFs into the workspace or use **Add Sources → Choose Files…**. You can also import a web link or use the clipboard from **Add Sources**.
+Choose **Convert PDF…** from the Baker menu to pick PDFs directly, or open **Workspace → Files** to drop PDFs and images. **Choose Files…** opens the file picker. Import a web link or use the clipboard from **Other Sources** or **Add Sources**.
 
 1. Add up to 50 items.
 2. For documents, choose **PDF**, **Markdown** (initial format) or **LaTeX** under **Source output**.
@@ -11,17 +11,17 @@ Images are copied into capture history. Choose **Formula** beside an imported im
 
 ## Web content
 
-1. Choose **Add Sources → Import Web Content…**, paste a link and choose **Open**.
+1. Choose **Import Web Content…** from the sources menu, paste a link and choose **Open**.
 2. Choose **Add** to queue the page. If the site needs sign-in or a security check, choose **Continue Here…** and complete it in the web view. Choose **Add Page** or **Add PDF** once the content is ready.
 3. Choose a format under **Source output**, then choose **Convert Files**.
 
 **PDF** creates a searchable reading copy of a web page or saves the downloaded PDF unchanged. **Markdown** and **LaTeX** use the PDF conversion engine. If a plugin is selected, Baker asks before giving it a web PDF and lets you choose local conversion instead.
 
-If a site cannot open in the web view, choose **Open in Browser**, download the PDF and add it to **Clipboard & Files**. Closing the web view ends its sign-in session.
+If a site cannot open in the web view, choose **Open in Browser**, download the PDF and add it to **Files**. Closing the web view ends its sign-in session.
 
 ## Formula images
 
-Drop an image into **Formula Workspace** or choose **New → Open Image…**. The history grid and arrows reopen saved equations. See [Formula Workspace](../help/formula.md#formula-workspace).
+Switch to **Formula** in the same workspace and drop an image or choose **New → Open Image…**. The history grid and arrows reopen saved equations. See [Formula Workspace](../help/formula.md#formula-workspace).
 
 To remove surrounding text before recognition, double-click a capture thumbnail, cover it with an opaque white filled rectangle, then choose **Done**. Drag the updated thumbnail into Formula Workspace. The edit overwrites that capture; keep a separate copy if you need the original.
 
@@ -29,9 +29,10 @@ To remove surrounding text before recognition, double-click a capture thumbnail,
 
 | Action | Use |
 | --- | --- |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/files-open-dark.svg"><img src="../../others/assests/symbols/files-open.svg" width="22" alt="Open Files"></picture> **Open Files** | Drop files or browse for several files |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/files-open-dark.svg"><img src="../../others/assests/symbols/files-open.svg" width="22" alt="Open Files"></picture> **Open Workspace** | Return to your current tool or result |
+| **Convert PDF…** | Choose PDFs and queue them in Files |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/clipboard-image-dark.svg"><img src="../../others/assests/symbols/clipboard-image.svg" width="22" alt="Open Clipboard Image"></picture> **Open Clipboard Image** | Import the current clipboard image |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/clipboard-text-dark.svg"><img src="../../others/assests/symbols/clipboard-text.svg" width="22" alt="Read Clipboard Text"></picture> **Read Clipboard Text** | Recognise text in the current clipboard image |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/clipboard-text-dark.svg"><img src="../../others/assests/symbols/clipboard-text.svg" width="22" alt="Read Clipboard Text"></picture> **Read Clipboard Image Text** | Recognise text in the current clipboard image |
 
 ## PDF conversion
 

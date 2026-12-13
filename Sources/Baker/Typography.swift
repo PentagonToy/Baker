@@ -47,7 +47,7 @@ struct BakerSearchField: View {
         }
         .padding(.horizontal, 10).frame(minHeight: 34)
         .background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 8))
-        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(focused ? BakerTheme.accent : BakerTheme.border, lineWidth: focused ? 2 : 1).allowsHitTesting(false) }
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(focused ? BakerTheme.accent : .clear, lineWidth: focused ? 2 : 0).allowsHitTesting(false) }
     }
 }
 
@@ -64,7 +64,7 @@ struct BakerButtonStyle: ButtonStyle {
             .frame(minWidth: 32, maxWidth: expands ? .infinity : nil, minHeight: 32, maxHeight: 32)
             .foregroundStyle(prominent ? BakerTheme.selectionForeground : Color.primary)
             .background(prominent ? BakerTheme.accent : Color.primary.opacity(configuration.isPressed ? 0.12 : 0.055), in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(focused ? BakerTheme.accent : Color.primary.opacity(prominent ? 0 : 0.15), lineWidth: focused ? 2 : 1))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(focused ? BakerTheme.accent : .clear, lineWidth: focused ? 2 : 0))
             .contentShape(RoundedRectangle(cornerRadius: 8))
             .opacity(enabled ? (configuration.isPressed && prominent ? 0.82 : 1) : 0.4)
             .animation(BakerMotion.selection(reduced: reduceMotion), value: configuration.isPressed)
@@ -92,6 +92,5 @@ struct BakerSettingsSection<Content: View>: View {
             content
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(BakerTheme.border))
     }
 }

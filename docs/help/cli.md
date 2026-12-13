@@ -5,7 +5,7 @@ Baker 0.0.4 and later include `/Applications/Baker.app/Contents/Resources/CLI/ba
 | Command | Result |
 | --- | --- |
 | `version` | Installed app version |
-| `status` | Busy state, storage, capture count and last status |
+| `status` | Busy state, storage, capture count, Files queue and last status |
 | `diagnostics` | App memory, caches, preview queues and Scan/OCR/PDF work; no captured content or file paths |
 | `history --limit 20 --offset 0` | Capture metadata and saved formula source |
 | `formulas --text softmax --format markdown --limit 20` | Search saved formulas and read formatted output without OCR or clipboard changes |
@@ -25,12 +25,18 @@ Baker 0.0.4 and later include `/Applications/Baker.app/Contents/Resources/CLI/ba
 | `copy` | Copy the current result |
 | `clear-cache` | Clear preview caches and reconcile history |
 | `settings --text Advanced` | Open a settings category |
-| `open-files` | Open Clipboard & Files |
+| `workspace --format formula` | Open Files, Formula, Text Result, Last Export or History using `files`, `formula`, `text`, `exports` or `history` |
+| `open-files` | Open Files in the workspace |
+| `queue-file /absolute/input.pdf --format markdown` | Add to the Files queue and open it for review |
+| `plugin-starter /absolute/new-folder` | Create the offline extension starter without launching the app |
+| `plugin-check /absolute/project` | Run the extension’s development probe and formula fixture with Baker’s Python |
+| `plugin-pack /absolute/project --output /absolute/plugin.zip` | Package the starter manifest and program without running the extension |
+| `plugin-install /absolute/plugin.zip` | Open the native approval prompt in Extensions |
 | `pdf /absolute/input.pdf --output /absolute/new.md --format markdown --timeout 7200` | Offline PDF export; LaTeX is also supported |
 | `formula /absolute/image.png` | Headless recognition without clipboard or history changes |
 | `unicode --text '\mathbf{x}+1'` | Headless plain Unicode approximation |
 
-Start Baker before running live commands. Capture and recording commands acknowledge the request. Use `status` and `result` to check progress and retrieve the output. Screen Recording permission and interactive selection still apply. Start model downloads in the app.
+Start Baker before running live commands. For `queue-file`, choose `pdf`, `markdown` or `latex` for PDF sources. The choice applies to all waiting documents. Press **Convert Files** in the workspace to begin, or use `baker pdf` to run a single export from the CLI. Capture and recording commands acknowledge the request. Use `status` and `result` to check progress and retrieve the output. Screen Recording permission and interactive selection still apply. Start model downloads in the app.
 
 Baker receives requests through an owner-only mailbox. Each reply must be a regular file owned by the current user, at most 8 MiB, and match the request ID. Invalid replies fail without returning their contents.
 

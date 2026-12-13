@@ -1,6 +1,6 @@
 # Save folder and presets
 
-Choose **Settings → Storage → Save location → Choose Folder**. Baker saves images, recordings and formula history directly in this folder. The default is `~/Documents/Baker`.
+Choose **Settings → Storage → Save location → Choose Folder**. Baker saves images, recordings and formula history directly in this folder. On first launch, **On This Mac** uses `~/Library/Application Support/Baker/Captures` and **iCloud Drive** uses the Baker folder in iCloud Drive. Existing installations keep their selected folder or their previous default of `~/Documents/Baker`.
 
 You can select an iCloud Drive, Dropbox or Google Drive folder already available in Finder. The provider’s desktop software handles synchronisation. Baker has no account login, upload or import service.
 

@@ -54,6 +54,23 @@ public final class RecordingArchive {
         } catch { if copied { try? files.removeItem(at: destination) }; throw error }
         return record
     }
+    public func trash(_ selected: [RecordingRecord], moveToTrash: (URL) throws -> Void = {
+        try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
+    }) throws {
+        guard !selected.isEmpty else { return }
+        let current = try records()
+        let ids = Set(selected.map(\.id))
+        guard ids.count == selected.count, selected.allSatisfy(current.contains) else {
+            throw BakerError(message: "Recording history changed. Select the recordings again.", code: .storageConflict)
+        }
+        for record in selected {
+            try Task.checkCancellation()
+            try moveToTrash(directory.appendingPathComponent(record.fileName))
+        }
+        let remaining = current.filter { !ids.contains($0.id) }
+        try JSONEncoder().encode(Index(version: 1, records: remaining)).write(to: indexURL, options: .atomic)
+    }
+
     public func thumbnail(_ record: RecordingRecord) throws -> CGImage {
         let url = directory.appendingPathComponent(record.fileName)
         guard Self.valid(record), try regularFile(url) else { throw BakerError(message: "The recording is missing.", code: .invalidInput) }

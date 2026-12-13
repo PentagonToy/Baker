@@ -67,7 +67,7 @@ enum OCRPluginJob: String, CaseIterable {
     }
     func select(_ id: String, job: OCRPluginJob? = nil) throws {
         guard !running, !configuring else { throw BakerError(message: "Wait for the plugin to finish or cancel it first.", code: .invalidState) }
-        guard id == "local" || entries.contains(where: { $0.id == id }) else { throw BakerError(message: "Import and approve this plugin in Advanced first.", code: .configurationInvalid) }
+        guard id == "local" || entries.contains(where: { $0.id == id }) else { throw BakerError(message: "Add and approve this plugin in Settings → Extensions first.", code: .configurationInvalid) }
         if let job, id != "local", !entries.contains(where: { $0.id == id && $0.manifest.operations.contains(job.operation) }) {
             throw BakerError(message: "This plugin does not support that job.", code: .configurationInvalid)
         }
@@ -79,6 +79,14 @@ enum OCRPluginJob: String, CaseIterable {
         let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.canChooseFiles = true; panel.allowedContentTypes = [.zip]
         panel.allowsMultipleSelection = false; panel.message = "Choose a plugin ZIP containing plugin.json."
         guard panel.runModal() == .OK, let source = panel.url else { return }
+        _ = add(from: source)
+    }
+
+    func add(from source: URL) -> Bool {
+        guard !running, !configuring, entries.isEmpty else {
+            message = "Finish the current job and remove the installed plugin before adding another."
+            return false
+        }
         let staging = FileManager.default.temporaryDirectory.appendingPathComponent("baker-plugin-import-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: staging) }
         do {
@@ -94,7 +102,10 @@ enum OCRPluginJob: String, CaseIterable {
             let manifest = try OCRPluginManifest.read(source)
             let digest = try OCRPluginPackage.digest(source)
             guard !entries.contains(where: { $0.id == manifest.id }) else { throw OCRPluginManifestError.duplicate }
-            guard Self.approve(manifest, python: resources.appendingPathComponent("Runtime/python/bin/python3.12")) else { return }
+            guard Self.approve(manifest, python: resources.appendingPathComponent("Runtime/python/bin/python3.12")) else {
+                message = "Plugin approval cancelled."
+                return false
+            }
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             let folder = root.appendingPathComponent(manifest.id + "-" + UUID().uuidString)
             do {
@@ -103,9 +114,13 @@ enum OCRPluginJob: String, CaseIterable {
                 entries.append(Entry(manifest: manifest, folder: folder, digest: digest)); save()
                 priorities = [:]; savePriorities()
                 if counts[manifest.id] == nil { counts[manifest.id] = Counts(); saveUsage() }
-                message = "Added. Choose it above when you want to use it."
+                message = "Added. Choose a job to try the plugin."
+                return true
             } catch { try? FileManager.default.removeItem(at: folder); throw error }
-        } catch { message = error.localizedDescription }
+        } catch {
+            message = error.localizedDescription
+            return false
+        }
     }
     private static func approve(_ manifest: OCRPluginManifest, python: URL) -> Bool {
         let alert = NSAlert(); alert.messageText = "Add \(manifest.name)?"
@@ -241,7 +256,7 @@ struct OCRPluginSettings: View {
     var body: some View {
         BakerSettingsSection {
             Group {
-                Label(plugins.entries.first?.manifest.label ?? "Plugin", systemImage: "puzzlepiece.extension")
+                Label(plugins.entries.first?.manifest.label ?? "OCR Plugin", systemImage: "puzzlepiece.extension")
                     .font(BakerTypography.section)
                 if let entry = plugins.entries.first {
                     ForEach(OCRPluginJob.allCases, id: \.rawValue) { job in
@@ -257,7 +272,7 @@ struct OCRPluginSettings: View {
                         }
                     }
                     Text("Each job has its own priority. Baker handles unsupported jobs and failures.")
-                        .font(BakerTypography.supporting).foregroundStyle(.secondary)
+                        .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
                     if entry.manifest.configuration != true {
                         HStack {
                             SecureField("API key (optional)", text: $state.apiKey).textFieldStyle(.roundedBorder)
@@ -289,25 +304,31 @@ struct OCRPluginSettings: View {
                     HStack {
                         Text("Usage").font(BakerTypography.section)
                         Spacer()
-                        Text("Since " + usage.since.formatted(date: .abbreviated, time: .omitted)).font(BakerTypography.supporting).foregroundStyle(.secondary)
+                        Text("Since " + usage.since.formatted(date: .abbreviated, time: .omitted)).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
                         Button("Reset…") { state.confirmReset = true }
                     }
                     Text("\(usage.images) images · \(usage.documents) PDFs · \(usage.pages) pages")
-                    Text("Counts jobs completed in Baker.").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                    Text("Counts jobs completed in Baker.").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
                 } else {
                     Text("Add one OCR plugin. It can use its own runtime or an online API.")
-                        .font(BakerTypography.supporting).foregroundStyle(.secondary)
+                        .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
                     Button(action: plugins.add) { Label("Add Plugin ZIP…", systemImage: "plus") }
+                        .buttonStyle(BakerButtonStyle(prominent: true))
+                }
+                Divider()
+                HStack {
+                    Button("Create Starter…", action: createStarter)
+                    Link("Developer Guide", destination: URL(string: "https://pentagontoy.github.io/Baker/help/plugins/#make-a-plugin")!)
                 }
                 Text("Third-party plugins follow their own terms and privacy policies. You are responsible for permissions, costs and use.")
-                    .font(BakerTypography.supporting).foregroundStyle(.secondary)
-                if !plugins.message.isEmpty { Text(plugins.message).font(BakerTypography.supporting).foregroundStyle(.secondary) }
-                if !state.keyMessage.isEmpty { Text(state.keyMessage).font(BakerTypography.supporting).foregroundStyle(.secondary) }
+                    .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                if !plugins.message.isEmpty { Text(plugins.message).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk) }
+                if !state.keyMessage.isEmpty { Text(state.keyMessage).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk) }
             }.disabled(busy || plugins.running || plugins.configuring)
             if plugins.configuring {
                 HStack {
                     ProgressView().controlSize(.small)
-                    Text("Waiting for plugin setup…").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                    Text("Waiting for plugin setup…").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
                     Spacer()
                     Button("Cancel Setup", action: plugins.cancel)
                 }
@@ -321,4 +342,18 @@ struct OCRPluginSettings: View {
         } message: { Text("Baker removes the registration and saved credentials. Plugin files and usage stay on this Mac.") }
         .onChange(of: plugins.entries.map(\.id)) { _, _ in state.apiKey = ""; state.keyMessage = "" }
     }
+
+    private func createStarter() {
+        let panel = NSSavePanel()
+        panel.title = "Create OCR Plugin Starter"
+        panel.nameFieldStringValue = "Baker OCR Starter"
+        guard panel.runModal() == .OK, let destination = panel.url else { return }
+        do {
+            let folder = try OCRPluginStarter.create(at: destination)
+            NSWorkspace.shared.open(folder)
+        } catch {
+            plugins.message = error.localizedDescription
+        }
+    }
+
 }

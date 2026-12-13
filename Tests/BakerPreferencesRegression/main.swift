@@ -16,10 +16,18 @@ check(store[PreferenceKeys.imageHistoryDays] == 0, "Images default to no age lim
 check(store[PreferenceKeys.imageHistoryApprovedDirectory].isEmpty, "No directory approved for automatic removal by default")
 check(store[PreferenceKeys.appearance] == "system", "System theme default")
 check(store.captureDirectory == nil, "Unconfigured directory remains absent")
+check(store.needsInitialStorageChoice(hasSavedItems: false), "New setup offers storage")
+check(!store.needsInitialStorageChoice(hasSavedItems: true), "Existing captures preserve the implicit storage folder")
+for key in [PreferenceKeys.hasOfferedQuickStart, PreferenceKeys.hasShownRecognitionSetup, PreferenceKeys.hasOfferedLaunchAtLogin] {
+    store[key] = true
+    check(!store.needsInitialStorageChoice(hasSavedItems: false), "Existing setup preserves storage")
+    defaults.removeObject(forKey: key.name)
+}
 defaults.set("relative/path", forKey: "storageDirectory")
 check(store.captureDirectory == nil, "Malformed relative path is not used")
 store[PreferenceKeys.storageDirectory] = "/tmp/Baker"
 check(store.captureDirectory?.path == "/tmp/Baker", "Absolute storage path round trip")
+check(!store.needsInitialStorageChoice(hasSavedItems: false), "A chosen directory skips setup")
 store[PreferenceKeys.copyCapturedImages] = false
 check(defaults.object(forKey: "copyCapturedImages") as? Bool == false, "Existing persisted name retained")
 defaults.set("Dark", forKey: "mathFont")

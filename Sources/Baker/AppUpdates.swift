@@ -114,21 +114,28 @@ struct AppUpdatesSettings: View {
                 Toggle("Check automatically", isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
             }.frame(minHeight: 30).help("Checks GitHub once a day. Downloads open in your browser.")
-            HStack {
-                Button("Check Now") { updates.check() }.disabled(updates.checking)
-                if updates.checking { ProgressView().controlSize(.small); Text("Checking…").foregroundStyle(.secondary) }
-            }
-            if let release = updates.available {
-                HStack {
-                    Text("Baker \(release.version.description) is available.")
-                    Spacer()
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if updates.checking {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text("Checking…")
+                        }
+                    } else if let release = updates.available {
+                        Text("Baker \(release.version.description) is available.")
+                    } else if let message = updates.message {
+                        Text(message)
+                    }
+                    if let date = updates.lastChecked {
+                        Text("Last checked \(date.formatted(date: .abbreviated, time: .shortened))")
+                            .font(BakerTypography.supporting)
+                    }
+                }.foregroundStyle(.secondary)
+                Spacer()
+                if updates.available != nil {
                     Button("View Update…") { offer.visible = true }
                 }
-            } else if let message = updates.message {
-                Text(message).foregroundStyle(.secondary)
-            }
-            if let date = updates.lastChecked {
-                Text("Last checked \(date.formatted(date: .abbreviated, time: .shortened))").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Button("Check Now") { updates.check() }.disabled(updates.checking)
             }
         }.onChange(of: updates.offerID) { _, _ in offer.visible = true }
             .sheet(isPresented: $offer.visible) {

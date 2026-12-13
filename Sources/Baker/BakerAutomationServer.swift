@@ -7,9 +7,13 @@ import Darwin
     private var watcher: DispatchSourceFileSystemObject?
     private var jobs: [UUID: Task<Void, Never>] = [:]
     private weak var model: Workbench?
+    private let directory: URL
+
+    init(directory: URL = BakerAutomation.directory) { self.directory = directory }
+
     func start(_ model: Workbench) throws {
         self.model = model
-        let folder = BakerAutomation.directory, files = FileManager.default
+        let folder = directory, files = FileManager.default
         try files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let attributes = try files.attributesOfItem(atPath: folder.path)
         guard attributes[.type] as? FileAttributeType == .typeDirectory, (attributes[.ownerAccountID] as? NSNumber)?.uint32Value == getuid() else { throw FormulaAdapter.Failure(message: "Invalid automation directory.") }
@@ -32,7 +36,7 @@ import Darwin
     func stop() { watcher?.cancel(); watcher = nil; jobs.values.forEach { $0.cancel() }; jobs.removeAll() }
     private func drain() {
         guard let model, !model.shuttingDown, jobs.count < 4 else { return }
-        let folder = BakerAutomation.directory, files = FileManager.default
+        let folder = directory, files = FileManager.default
         for file in ((try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter({ $0.lastPathComponent.hasSuffix(".request.json") }).prefix(4 - jobs.count) {
             do {
                 let attributes = try files.attributesOfItem(atPath: file.path)
@@ -50,7 +54,7 @@ import Darwin
                     catch { result = ["ok": false, "error": error.localizedDescription] }
                     let output = folder.appendingPathComponent(request.id.uuidString + ".response.json")
                     if !files.fileExists(atPath: output.path), let data = try? JSONSerialization.data(withJSONObject: result.merging(["id": request.id.uuidString]) { old, _ in old }) {
-                        try? data.write(to: output, options: [.atomic]); try? files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: output.path)
+                        try? BakerAutomation.publish(data, to: output)
                     }
                     self.jobs.removeValue(forKey: request.id); self.drain()
                 }
@@ -85,7 +89,12 @@ import Darwin
         case "plugins": return ["ok": true, "selected": m.plugins.selection.isEmpty ? "local" : m.plugins.selection,
             "priorities": Dictionary(uniqueKeysWithValues: OCRPluginJob.allCases.map { ($0.rawValue, m.plugins.preferred(for: $0).isEmpty ? "local" : m.plugins.preferred(for: $0)) }),
             "running": m.plugins.running, "configuring": m.plugins.configuring, "plugins": m.plugins.entries.map { ["id": $0.id, "name": $0.manifest.name, "version": $0.manifest.version, "configuration": $0.manifest.configuration == true, "operations": $0.manifest.operations] as [String: Any] }]
-        case "status": return ["ok": true,"busy": m.busy,"recording": m.isRecording,"convertingPDF": m.isConvertingPDF,"status": m.status,"error": m.failure?.userDescription ?? "","captures": m.captures.count,"storage": m.storageDirectory.path]
+        case "status":
+            let files = m.filesInbox
+            return ["ok": true, "busy": m.busy, "recording": m.isRecording, "convertingPDF": m.isConvertingPDF,
+                    "status": m.status, "error": m.failure?.userDescription ?? "", "captures": m.captures.count,
+                    "storage": m.storageDirectory.path, "files": ["running": files.running, "queued": files.items.count,
+                                                                  "sourceOutput": files.sourceOutput.rawValue.lowercased()]]
         case "history":
             let entries = m.captures.dropFirst(max(0,r.offset ?? 0)).prefix(min(100,max(1,r.limit ?? 20)))
             return ["ok": true,"total": m.captures.count,"captures": entries.map { ["id": $0.id.uuidString,"path": m.captureURL($0).path,"width": $0.pixelWidth,"height": $0.pixelHeight,"formula": m.savedFormulas[$0.id]?.latex ?? ""] as [String: Any] }]
@@ -104,6 +113,11 @@ import Darwin
                         "output": output, "copyAvailable": !output.isEmpty] as [String: Any]
             }]
         case "result": return ["ok": true,"text": m.text,"latex": m.latex,"unicode": m.unicode,"status": m.status,"busy": m.busy,"export": m.exportURL?.path ?? ""]
+        case "workspace", "open-files":
+            let name = r.operation == "open-files" ? "files" : r.format ?? "files"
+            guard let route = BakerWorkspaceRoute(command: name) else { try fail("Choose files, formula, text, exports or history.") }
+            m.onOpenWorkspace?(route)
+            return ["ok": true, "accepted": true, "workspace": name.lowercased()]
         case "scan": return try await handleScan(r, m)
         case "cancel": m.cancelJob(); return ["ok": true]
         case "stop": m.captureFlow.stopRecording(); return ["ok": true]
@@ -111,12 +125,24 @@ import Darwin
         }
         guard !m.busy, !m.shuttingDown, !m.plugins.running, !m.plugins.configuring else { try fail("Baker is busy. Read status or cancel before retrying.") }
         switch r.operation {
+        case "plugin-install":
+            let source = try input()
+            guard source.pathExtension.lowercased() == "zip",
+                  (try? source.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
+                try fail("Choose an existing plugin ZIP.")
+            }
+            guard m.plugins.entries.isEmpty else { try fail("Remove the current plugin in Settings → Extensions first.") }
+            m.busy = true
+            defer { m.busy = false }
+            m.onSettingsNeeded?(.extensions)
+            guard m.plugins.add(from: source) else { try fail(m.plugins.message) }
+            return ["ok": true, "plugin": m.plugins.entries.first?.id ?? ""]
         case "plugin-use":
             let job = r.format.flatMap(OCRPluginJob.init(rawValue:))
             guard r.format == nil || job != nil else { try fail("Choose formula, markdown or latex for --format.") }
             try m.plugins.select(r.text ?? "local", job: job)
         case "plugin-probe":
-            guard let entry = m.plugins.entries.first(where: { $0.id == r.text }) else { try fail("Import and approve this plugin in Advanced first.") }
+            guard let entry = m.plugins.entries.first(where: { $0.id == r.text }) else { try fail("Add and approve this plugin in Settings → Extensions first.") }
             _ = try await m.plugins.run(entry, operation: "probe")
         case "capture":
             let mode = r.format ?? "area"
@@ -137,7 +163,23 @@ import Darwin
             return ["ok": true, "formulaID": id.uuidString, "format": format.rawValue, "status": m.status]
         case "copy": m.copyOutput()
         case "clear-cache": m.clearPreviewCache()
-        case "open-files": m.onOpenFiles?(nil)
+        case "queue-file":
+            let url = try input()
+            guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
+                try fail("Choose an existing image or PDF file.")
+            }
+            let format = r.format.flatMap { name in SourceOutput.allCases.first { $0.rawValue.lowercased() == name.lowercased() } }
+            guard r.format == nil || (format != nil && url.pathExtension.lowercased() == "pdf") else {
+                try fail("Use --format pdf, markdown or latex with a PDF.")
+            }
+            guard !m.filesInbox.running else { try fail("Wait for the current file queue to finish.") }
+            guard let id = m.filesInbox.add([url]).first else {
+                try fail("Use a supported image or PDF that is not already in the queue, with fewer than 50 items.")
+            }
+            if let format { m.filesInbox.sourceOutput = format }
+            m.onOpenWorkspace?(.files)
+            return ["ok": true, "accepted": true, "fileID": id.uuidString,
+                    "sourceOutput": m.filesInbox.sourceOutput.rawValue.lowercased(), "queued": m.filesInbox.items.count]
         case "settings":
             guard let page = SettingsPage.allCases.first(where: { $0.rawValue.lowercased() == (r.text ?? "general").lowercased() }) else { try fail("Unknown settings page.") }; m.onSettingsNeeded?(page)
         case "pdf":

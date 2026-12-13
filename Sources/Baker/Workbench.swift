@@ -191,6 +191,7 @@ final class Workbench: ObservableObject {
     func flushFormulaHistory() async { await library.flushHistory() }
     lazy var filesInbox = FilesInbox(model: self)
     var onOpenFiles: ((PDFExportFormat?) -> Void)?
+    var onOpenWorkspace: ((BakerWorkspaceRoute) -> Void)?
     var shuttingDown = false
     var pinWindows: [NSWindow] = []
     var selectedMathFont: MathFont { MathFont(rawValue: mathFont) ?? .latinModern }

@@ -3,9 +3,9 @@ import BakerCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-private enum FormulaPreviewMode: String, CaseIterable { case original = "Original", rendered = "Rendered", both = "Both" }
+enum FormulaPreviewMode: String, CaseIterable { case original = "Original", rendered = "Rendered", both = "Both" }
 @MainActor
-private final class FormulaWorkspaceState: ObservableObject {
+final class FormulaWorkspaceState: ObservableObject {
     @Published var previewMode: FormulaPreviewMode = .rendered
     @Published var original: NSImage?
     @Published var originalID: UUID?
@@ -22,7 +22,7 @@ struct FormulaWorkspace: View {
     @Environment(\.displayScale) private var displayScale
     @ObservedObject var model: Workbench
     let showHistory: () -> Void
-    @StateObject private var state = FormulaWorkspaceState()
+    @ObservedObject var state: FormulaWorkspaceState
     private var record: CaptureRecord? { model.captures.first { $0.id == model.focusedFormulaID } }
     private var result: FormulaResult? { model.formulaInputPending ? nil : model.focusedFormulaID.flatMap { model.formulaResults[$0] } }
 
@@ -34,7 +34,6 @@ struct FormulaWorkspace: View {
                 toolbar(records: formulaRecords, index: focusedIndex, compact: false)
                 toolbar(records: formulaRecords, index: focusedIndex, compact: true)
             }
-            Divider()
             if !state.showingHistory, let result {
                 HStack {
                     if let provider = result.recognitionProvider { RecognitionProviderLabel(provider: provider).help(result.model) }
@@ -113,14 +112,10 @@ struct FormulaWorkspace: View {
                             }
                             VStack(spacing: 0) {
                                 formatRow(.latex, text: result.style.format(result.latex), result: result, id: record.id)
-                                Divider().padding(.horizontal, 14)
                                 formatRow(.markdown, text: LatexCopyStyle.displayDollar.format(result.latex), result: result, id: record.id)
-                                Divider().padding(.horizontal, 14)
                                 formatRow(.keynote, text: result.keynote, result: result, id: record.id)
-                                Divider().padding(.horizontal, 14)
                                 formatRow(.unicode, text: result.unicode, result: result, id: record.id)
                             }.background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
-                                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(BakerTheme.border))
                             HStack(spacing: 10) {
                                 if result.format == .latex {
                                     Text("LaTeX style").font(BakerTypography.supporting).frame(width: 78, alignment: .leading)
@@ -146,7 +141,6 @@ struct FormulaWorkspace: View {
                 }.padding(18)
             }.scrollContentBackground(.hidden)
             }
-            Divider()
             HStack {
                 Text(model.busy || state.showingHistory ? model.status : result?.copyStatus ?? "Ready").lineLimit(1)
                 Spacer()
@@ -168,7 +162,6 @@ struct FormulaWorkspace: View {
         .foregroundStyle(BakerTheme.ink).background(BakerTheme.background)
         .animation(nil, value: state.previewMode)
         .frame(minWidth: 660, minHeight: 520)
-        .onChange(of: model.focusedFormulaID) { if model.focusedFormulaID != nil { state.showingHistory = false } }
         .onChange(of: model.formulaInputPending) { if model.formulaInputPending { state.showingHistory = false } }
         .task(id: (model.focusedFormulaID?.uuidString ?? "") + state.previewMode.rawValue + String(state.showingHistory)) {
             state.original = nil; state.originalID = nil; state.originalError = nil
@@ -185,11 +178,12 @@ struct FormulaWorkspace: View {
         .onDisappear { state.original = nil; state.originalID = nil }
     }
     private func toolbar(records: [CaptureRecord], index: Int?, compact: Bool) -> some View {
-        let previous = model.formulaInputPending ? (index.map { records[$0] } ?? records.first)
+        let startingNew = model.formulaInputPending || index == nil
+        let previous = startingNew ? (index.map { records[$0] } ?? records.first)
             : index.flatMap { records.indices.contains($0 + 1) ? records[$0 + 1] : nil }
-        let next = model.formulaInputPending ? nil
+        let next = startingNew ? nil
             : index.flatMap { records.indices.contains($0 - 1) ? records[$0 - 1] : nil }
-        let position = model.formulaInputPending ? "New" : "\(index.map { records.count - $0 } ?? 0) / \(records.count)"
+        let position = index.flatMap { startingNew ? nil : "\(records.count - $0) / \(records.count)" } ?? "New"
         return HStack(spacing: 10) {
             Button { model.capture(scrolling: false, action: .formula) } label: { Label("Capture", systemImage: "viewfinder") }
                 .accessibilityLabel("Capture").help("Capture another formula")
@@ -201,9 +195,8 @@ struct FormulaWorkspace: View {
                     state.previewMode = .both
                 }
             } label: { Label("New", systemImage: "plus") }
-                .fixedSize().accessibilityLabel("New formula")
+                .menuStyle(.borderlessButton).fixedSize().frame(height: 32).accessibilityLabel("New formula")
             if !state.showingHistory && !records.isEmpty {
-                Divider().frame(height: 20)
                 Button { if let previous { select(previous) } } label: { Image(systemName: "chevron.left") }
                     .accessibilityLabel("Previous formula").disabled(previous == nil)
                 Text(position).monospacedDigit().font(BakerTypography.supporting).foregroundStyle(.secondary)
@@ -234,7 +227,6 @@ struct FormulaWorkspace: View {
             }
             ZStack { RoundedRectangle(cornerRadius: 10).fill(BakerTheme.paper); content() }
                 .frame(maxWidth: .infinity).frame(height: state.previewMode == .both && title == "Original" ? 96 : 160)
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.gray.opacity(0.18)))
         }
     }
     private func formatRow(_ format: OutputFormat, text: String, result: FormulaResult, id: UUID) -> some View {
@@ -261,11 +253,16 @@ struct FormulaWorkspace: View {
             .animation(BakerMotion.selection(reduced: reduceMotion), value: result.copiedFormat)
     }
     private var inputSlot: some View {
-        preview("New formula") {
-            VStack(spacing: 8) {
-                Image(systemName: "photo.badge.plus").font(.system(size: 23))
-                Text("Drop a formula image").font(BakerTypography.section)
-            }.foregroundStyle(.black.opacity(0.75)).frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: 8) {
+            Image(systemName: "photo.badge.plus")
+                .font(.system(size: 23)).foregroundStyle(BakerTheme.accent).accessibilityHidden(true)
+            Text("Drop a formula image").font(BakerTypography.section)
+        }
+        .frame(maxWidth: .infinity, minHeight: 160)
+        .background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(BakerTheme.border, style: StrokeStyle(lineWidth: 1, dash: [6]))
         }
     }
     private func select(_ entry: CaptureRecord) {

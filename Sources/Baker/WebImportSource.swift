@@ -12,7 +12,7 @@ enum WebImportError: LocalizedError {
         case .browserRequired: "This site needs a browser to continue."
         case .tooLarge: "Web pages support up to 4 MB. Try a smaller page."
         case .unsupported: "Choose a link to a web page or PDF."
-        case .pdf: "Download the PDF and add it to Clipboard & Files to convert it."
+        case .pdf: "Download the PDF and add it to Files to convert it."
         case .empty: "No readable content was found on this page."
         case .conversion: "Baker couldn’t prepare this web page."
         case .pdfExport: "Baker couldn’t create a PDF from this page."

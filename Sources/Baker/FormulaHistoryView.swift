@@ -184,7 +184,7 @@ private struct FormulaHistoryTile: View {
                     .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
             }
         }.padding(10).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected || focused ? BakerTheme.accent : BakerTheme.border, lineWidth: selected ? 2 : 1))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected || focused ? BakerTheme.accent : .clear, lineWidth: selected ? 2 : 1))
             .contextMenu {
                 Button("Open Formula", action: showDetail).disabled(model.busy)
                 Button("Copy \(format.rawValue)") { _ = model.copyHistoryFormula(record.id, as: format) }.disabled(model.busy)

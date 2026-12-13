@@ -69,6 +69,13 @@ struct BakerPreferences {
         get { defaults.object(forKey: key.name) as? Value ?? key.defaultValue }
         nonmutating set { defaults.set(newValue, forKey: key.name) }
     }
+    func needsInitialStorageChoice(hasSavedItems: Bool) -> Bool {
+        self[PreferenceKeys.storageDirectory].isEmpty
+            && !self[PreferenceKeys.hasOfferedQuickStart]
+            && !self[PreferenceKeys.hasShownRecognitionSetup]
+            && !self[PreferenceKeys.hasOfferedLaunchAtLogin]
+            && !hasSavedItems
+    }
     var captureDirectory: URL? {
         let path = self[PreferenceKeys.storageDirectory]
         return path.hasPrefix("/") ? URL(fileURLWithPath: path, isDirectory: true) : nil

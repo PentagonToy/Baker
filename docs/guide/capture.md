@@ -1,17 +1,17 @@
 # Capture
 
-Choose a capture action from Baker’s menu-bar icon. Drag to select an area; Escape cancels. The centred hint disappears when dragging begins and stays out of the capture. **All** immediately captures the monitor containing the pointer, including its menu bar and Dock.
+Choose a capture action from Baker’s menu-bar icon. Drag to select an area; Escape cancels. The centred hint disappears when dragging begins and stays out of the capture. **Capture Display** under **More Capture Options** immediately captures the monitor containing the pointer, including its menu bar and Dock.
 
 | Action | Result |
 | --- | --- |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-all-dark.svg"><img src="../../others/assests/symbols/capture-all.svg" width="22" alt="All"></picture> All | Captures the monitor containing the pointer without dragging |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-area-dark.svg"><img src="../../others/assests/symbols/capture-area.svg" width="22" alt="Area"></picture> Area | Saves an image and shows a thumbnail at the bottom left |
-| Window… | Captures one selected application window without surrounding desktop content |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-scroll-dark.svg"><img src="../../others/assests/symbols/capture-scroll.svg" width="22" alt="Scrolling"></picture> Scrolling | Joins a page as you scroll down |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-text-dark.svg"><img src="../../others/assests/symbols/capture-text.svg" width="22" alt="Text"></picture> Text | Saves the source and recognises text without a thumbnail |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-formula-dark.svg"><img src="../../others/assests/symbols/capture-formula.svg" width="22" alt="Formula"></picture> Formula | Saves the source without a thumbnail, shows a menu-bar popover and copies the selected format |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-all-dark.svg"><img src="../../others/assests/symbols/capture-all.svg" width="22" alt="All"></picture> Capture Display | Captures the monitor containing the pointer without dragging |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-area-dark.svg"><img src="../../others/assests/symbols/capture-area.svg" width="22" alt="Area"></picture> Capture Area | Saves an image and shows a thumbnail at the bottom left |
+| Capture Window… | Captures one selected application window without surrounding desktop content |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-scroll-dark.svg"><img src="../../others/assests/symbols/capture-scroll.svg" width="22" alt="Scrolling"></picture> Capture Scrolling Area | Joins a page as you scroll down |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-text-dark.svg"><img src="../../others/assests/symbols/capture-text.svg" width="22" alt="Text"></picture> Copy Text from Screen | Saves the source and recognises text without a thumbnail |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-formula-dark.svg"><img src="../../others/assests/symbols/capture-formula.svg" width="22" alt="Formula"></picture> Recognise Formula | Saves the source, opens Formula in the workspace and copies the selected format |
 
-Text copies automatically when **Settings → Capture → Copy recognised text** is enabled. Formula always copies the selected format. Its result appears below the Baker icon. Choose **Workspace** for the original image, editing and history. Both save the source in history without a thumbnail. Baker warms text recognition after launch; the first use can still take longer.
+Text copies automatically when **Settings → Capture → Copy recognised text** is enabled. Formula always copies the selected format. Review the original, edit the equation and browse history under **Formula** in the workspace. Both save the source in history without a thumbnail. Baker warms text recognition after launch; the first use can still take longer.
 
 Image thumbnails fit without cropping. They first appear on the captured display and then follow the pointer to the active monitor. Use the arrow on the topmost preview to move the stack to the opposite edge. Baker remembers the chosen side. The stack moves gently between displays and stays in place during a drag.
 
@@ -23,7 +23,7 @@ In **Settings → Capture**, enable **Hide desktop icons** to exclude Finder’s
 
 ## Shortcuts
 
-Assign shortcuts in **Settings → Shortcuts**, including Command or Control. They work across apps and appear beside menu commands; for example, Control–Tab appears as `⌃⇥`. **Record…** shows the Video shortcut; the GIF shortcut opens the same recorder with GIF selected. Escape cancels shortcut entry, Delete clears it and conflicting assignments are reported.
+Assign shortcuts in **Settings → Shortcuts**, including Command or Control. They work across apps and appear beside menu commands; for example, Control–Tab appears as `⌃⇥`. **Record Screen…** shows the Video shortcut; the GIF shortcut opens the same recorder with GIF selected. Escape cancels shortcut entry, Delete clears it and conflicting assignments are reported.
 
 While entering a shortcut, Baker pauses its capture shortcuts. Switching away cancels entry. Settings stays visible during capture.
 

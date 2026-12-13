@@ -16,6 +16,43 @@ extension Workbench {
         }
         historyRevision &+= 1
     }
+    func trashHistorySelection(_ items: [CaptureHistoryItem]) async {
+        guard !items.isEmpty, !busy, !shuttingDown, !switchingStorage else { return }
+        guard canChangeStorage?() != false else {
+            report(BakerError(message: "Close the capture editor before moving captures to Trash.", code: .invalidState))
+            return
+        }
+        let source = captureStore
+        var images: [CaptureRecord] = [], media: [RecordingRecord] = []
+        for item in items {
+            switch item {
+            case .image(let record): images.append(record)
+            case .recording(let record): media.append(record)
+            }
+        }
+        busy = true
+        defer { busy = false }
+        if images.contains(where: { $0.id == activeCaptureID }) { await recognitionFlow.close() }
+        await library.flushHistory()
+        guard !shuttingDown, captureStore === source else { return }
+
+        var failure: Error?
+        do { try await source.trashHistorySelection(captures: images, recordings: media) }
+        catch { failure = error }
+
+        do {
+            let records = try await source.reconcileHistory()
+            let formulas = try await source.savedFormulas()
+            let recordings = try await source.recordings()
+            guard !shuttingDown, captureStore === source else { return }
+            library.clearCache()
+            adoptCaptureHistory(records, formulas: formulas)
+            self.recordings = recordings
+            if let failure { report(failure, fallback: .storageFailed, context: "Some captures could not be moved to Trash:") }
+            else { status = items.count == 1 ? "Capture moved to Trash." : "\(items.count) captures moved to Trash." }
+        } catch { report(error, fallback: .storageFailed, context: "Capture history could not be refreshed:") }
+    }
+
     func refreshCaptureHistory(enforceLimits: Bool = false) {
         guard !busy, !shuttingDown, historyRefreshTask == nil else { return }
         historyNeedsMaintenance = false

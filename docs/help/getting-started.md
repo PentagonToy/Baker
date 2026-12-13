@@ -6,6 +6,8 @@ The capture app supports Apple Silicon and macOS 26.0 or later; the optional PDF
 
 ## Try the essentials
 
+On first launch, choose **On This Mac** or **iCloud Drive** for captures, formulas and recordings. You can change the save folder later in **Settings → Storage**.
+
 Quick Start introduces formulas, the workspace, copy formats, scrolling, recording and history. Allow Screen Recording before practising, or continue without capturing. The guide resumes after a requested reopen.
 
 Use the step list, Back and Next to move around. Skip Tour closes the guide. Reopen it from **Baker → Quick Start…** or **Settings → General**. Practice saves and copies a normal capture. Recording starts only after you choose a region and press Record.
@@ -34,13 +36,13 @@ Capture previews fit the current display’s usable height. When the stack fills
 
 Click **X** on a preview to discard that capture. Its image moves to Trash and its linked formula result leaves History. Saving, dragging or letting a preview leave the stack keeps the saved capture. Closing Baker also keeps saved captures.
 
-Choose **Formula**, drag around one equation and release. Compare **Original** and **Rendered**, then select **LaTeX**, **Markdown**, **Keynote** or **Unicode**. Baker copies the selected format automatically.
+Choose **Recognise Formula**, drag around one equation and release. Compare **Original** and **Rendered**, then select **LaTeX**, **Markdown**, **Keynote** or **Unicode**. Baker copies the selected format automatically.
 
 Formula models live under `~/Library/Application Support/Baker/Models` and work offline after download. **Repair Model** downloads a verified replacement; **Remove Model** removes the selected model without deleting captures. Existing optimised Pix2Text caches remain usable; repair downloads the verified optimised package.
 
 ## Daily use
 
-Use the menu to capture, record or open files. Set global shortcuts in **Settings → Shortcuts** and your save folder in **Settings → Storage**. Close a workspace with its red window button; Baker continues in the menu bar. **Quit Baker** stops the app.
+Use the menu to capture, record or convert a PDF. **Open Workspace** brings together Files, Formula, Text Result, Last Export and Capture History. Set global shortcuts in **Settings → Shortcuts** and your save folder in **Settings → Storage**. Close a workspace with its red window button; Baker continues in the menu bar. **Quit Baker** stops the app.
 
 ## Appearance and storage
 

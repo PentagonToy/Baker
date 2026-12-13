@@ -47,6 +47,7 @@ final class CaptureEditorState: ObservableObject {
     var pixelSize: NSSize { image.size }
     @Published private(set) var vector: CaptureSVG?
     @Published private(set) var processing = false
+    @Published private(set) var cancellingProcessing = false
     private let original: NSImage
     private struct Snapshot { let image: NSImage; let marks: [CaptureMark]; let vector: CaptureSVG? }
     private var undoStates: [Snapshot] = [], redoStates: [Snapshot] = []
@@ -106,13 +107,20 @@ final class CaptureEditorState: ObservableObject {
         undoStates.removeAll(); redoStates.removeAll(); image = original; vector = nil; marks.removeAll(); error = nil
     }
     func cancelProcessing() {
-        let token = UUID(); generation = token; operation?.cancel(); completion?.cancel()
-        guard let operation else { processing = false; return }
+        guard !cancellingProcessing, let operation else { return }
+        let token = UUID()
+        generation = token
+        cancellingProcessing = true
+        operation.cancel()
+        completion?.cancel()
         // Do not start a second native request while the cancelled one is still unwinding.
         completion = Task { [weak self] in
             _ = await operation.result
             guard let self, self.generation == token else { return }
-            self.operation = nil; self.completion = nil; self.processing = false
+            self.operation = nil
+            self.completion = nil
+            self.processing = false
+            self.cancellingProcessing = false
         }
     }
     func removeBackground(_ mode: BackgroundRemovalMode) {
@@ -224,8 +232,9 @@ struct CaptureEditorView: View {
                 Spacer()
                 if state.processing {
                     ProgressView().controlSize(.small)
-                    Text("Processing…").foregroundStyle(.secondary)
-                    Button("Cancel", action: state.cancelProcessing)
+                    Text(state.cancellingProcessing ? "Cancelling…" : "Processing…").foregroundStyle(.secondary)
+                    Button("Cancel Processing", action: state.cancelProcessing)
+                        .keyboardShortcut(.cancelAction).disabled(state.cancellingProcessing)
                 } else if state.vector != nil { Text("SVG · Undo to return to the image").foregroundStyle(.secondary) }
             }.font(BakerTypography.body).padding(.horizontal, 12).padding(.bottom, 10).disabled(state.saving)
             if state.tool == .text && state.canDraw { TextField("Text, then click the image", text: $state.text).textFieldStyle(.roundedBorder).padding(.horizontal, 16).padding(.bottom, 8) }

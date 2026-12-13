@@ -30,6 +30,7 @@ import SwiftUI
     @Published var windows: [SCWindow] = []
     @Published var query = ""
     @Published var refreshing = false
+    @Published var refreshFailed = false
     @Published var generation = 0
     var matches: [SCWindow] {
         let words = query.split(whereSeparator: \.isWhitespace)
@@ -54,7 +55,7 @@ import SwiftUI
     }
     func choose(_ windows: [SCWindow]) async -> SCWindow? {
         guard !Task.isCancelled else { return nil }
-        cancel(); state.windows = Self.candidates(windows); state.query = ""
+        cancel(); state.windows = Self.candidates(windows); state.query = ""; state.refreshFailed = false
         return await withCheckedContinuation { continuation in
             self.continuation = continuation
             let value = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 700, height: 510),
@@ -68,12 +69,17 @@ import SwiftUI
     private func reload() {
         guard refreshTask == nil else { return }
         state.refreshing = true
+        state.refreshFailed = false
         refreshTask = Task { [weak self] in
             guard let self else { return }
             defer { state.refreshing = false; refreshTask = nil }
-            if let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true), !Task.isCancelled {
+            do {
+                let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+                try Task.checkCancellation()
                 state.windows = Self.candidates(content.windows).filter { $0.windowID != UInt32(panel?.windowNumber ?? 0) }
                 state.generation += 1
+            } catch {
+                if !Task.isCancelled { state.refreshFailed = true }
             }
         }
     }
@@ -97,22 +103,28 @@ private struct CaptureWindowGrid: View {
             HStack(spacing: 12) {
                 Text("Choose a window").font(BakerTypography.title)
                 Spacer()
-                TextField("Find a window", text: $state.query).textFieldStyle(.roundedBorder).frame(width: 190)
+                BakerSearchField("Find a window", text: $state.query, searching: state.refreshing).frame(width: 210)
                 Button(action: reload) { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(BakerButtonStyle()).accessibilityLabel("Refresh windows").disabled(state.refreshing)
             }.padding(20)
             Divider()
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 190, maximum: 310), spacing: 16)], spacing: 18) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 16)], spacing: 18) {
                     ForEach(state.matches, id: \.windowID) { window in
                         CaptureWindowCard(window: window, previews: previews) { select(window) }
                     }
                 }.padding(20).id(state.generation)
-                if state.matches.isEmpty { Text("No matching windows").foregroundStyle(.secondary).padding(30) }
+                if state.matches.isEmpty {
+                    Text(state.refreshing ? "Finding windows…" : state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                         ? "No windows available" : "No matching windows")
+                        .foregroundStyle(.secondary).padding(30)
+                }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             HStack {
-                Text(state.matches.count == 1 ? "1 window" : "\(state.matches.count) windows").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text(state.refreshFailed ? "Couldn’t refresh windows. Try again."
+                     : state.matches.count == 1 ? "1 window" : "\(state.matches.count) windows")
+                    .font(BakerTypography.supporting).foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { select(nil) }.buttonStyle(BakerButtonStyle()).keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 20).padding(.vertical, 12)
@@ -140,7 +152,7 @@ private struct CaptureWindowCard: View {
                     else if state.failed { Image(systemName: "macwindow").font(.system(size: 28)).foregroundStyle(.secondary) }
                     else { ProgressView().controlSize(.small) }
                 }.frame(height: 132).clipShape(RoundedRectangle(cornerRadius: 9))
-                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(state.hovered || focused ? BakerTheme.accent : BakerTheme.border, lineWidth: state.hovered || focused ? 2 : 1))
+                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(state.hovered || focused ? BakerTheme.accent : .clear, lineWidth: state.hovered || focused ? 2 : 1))
                 HStack(spacing: 8) {
                     if let icon = window.owningApplication.flatMap({ NSRunningApplication(processIdentifier: $0.processID)?.icon }) {
                         Image(nsImage: icon).resizable().frame(width: 26, height: 26)

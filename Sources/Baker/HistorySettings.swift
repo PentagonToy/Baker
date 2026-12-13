@@ -20,9 +20,13 @@ struct HistorySettings: View {
                         options: [(0, "No age limit")] + [7, 10, 30, 90].map { ($0, "\($0) days") })
                         .frame(width: 170, height: 24)
                 }
-                Text("Image limits move files to Trash and remove linked results. Videos and GIFs stay.")
-                    .font(BakerTypography.supporting).foregroundStyle(.secondary)
-                Button("Review & Apply…", action: model.reviewImageRetention)
+                HStack(spacing: 16) {
+                    Text("Image limits move files to Trash and remove linked results. Videos and GIFs stay.")
+                        .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("Review & Apply…", action: model.reviewImageRetention).fixedSize()
+                }
                 Divider().padding(.vertical, 4)
                 Text("Formula results").font(BakerTypography.section)
                 HStack {
@@ -37,12 +41,17 @@ struct HistorySettings: View {
                         options: FormulaHistoryOptions.days.map { ($0, $0 == 0 ? "No age limit" : "\($0) days") })
                         .frame(width: 170, height: 24)
                 }
-                Text("\(model.savedFormulas.count) saved results. Removing results keeps capture images.")
-                    .font(BakerTypography.supporting).foregroundStyle(.secondary)
-                Button("Clear Formula History…") { confirmFormulaClear = true }
-                    .confirmationDialog("Clear saved formula history?", isPresented: $confirmFormulaClear) {
-                        Button("Clear Formula History", role: .destructive, action: model.clearFormulaHistory)
-                    } message: { Text("Removes formula text and diagnostics from this Mac. Capture images remain.") }
+                HStack(spacing: 16) {
+                    Text("\(model.savedFormulas.count) saved results. Removing results keeps capture images.")
+                        .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("Clear Formula History…") { confirmFormulaClear = true }
+                        .fixedSize().disabled(model.savedFormulas.isEmpty)
+                        .confirmationDialog("Clear saved formula history?", isPresented: $confirmFormulaClear) {
+                            Button("Clear Formula History", role: .destructive, action: model.clearFormulaHistory)
+                        } message: { Text("Removes formula text and diagnostics from this Mac. Capture images remain.") }
+                }
             }.disabled(model.busy)
         }
     }

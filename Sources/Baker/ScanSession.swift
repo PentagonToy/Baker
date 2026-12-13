@@ -317,18 +317,30 @@ import UniformTypeIdentifiers
         }
     }
     func removeSelected() {
-        guard !working, let selected else { return }
-        edit { try await self.draft.remove(selected) }
+        guard let selected else { return }
+        removePage(selected)
+    }
+    func removePage(_ id: UUID) {
+        guard !working, let index = pages.firstIndex(where: { $0.id == id }) else { return }
+        let adjacent = pages.dropFirst(index + 1).first?.id ?? pages.prefix(index).last?.id
+        edit(selectIfMissing: adjacent) { try await self.draft.remove(id) }
     }
     func moveSelected(_ offset: Int) {
         guard !working, let selected else { return }
         edit { try await self.draft.move(selected, by: offset) }
     }
-    private func edit(_ action: @escaping () async throws -> Void) {
+    private func edit(selectIfMissing: UUID? = nil, _ action: @escaping () async throws -> Void) {
         working = true
         task = Task { [weak self] in
             guard let self else { return }; defer { working = false; task = nil }
-            do { try await action(); pages = await draft.pages(); draftBytes = await draft.storageBytes(); if !pages.contains(where: { $0.id == self.selected }) { selected = pages.first?.id } }
+            do {
+                try await action()
+                pages = await draft.pages()
+                draftBytes = await draft.storageBytes()
+                if !pages.contains(where: { $0.id == self.selected }) {
+                    selected = pages.first(where: { $0.id == selectIfMissing })?.id ?? pages.first?.id
+                }
+            }
             catch { message = error.localizedDescription }
         }
     }

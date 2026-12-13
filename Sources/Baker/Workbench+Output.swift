@@ -32,6 +32,13 @@ extension Workbench {
         } catch { report(error, fallback: .clipboardFailed); return }
         status = "\(format.rawValue) result copied."
     }
+    func copyTextResult() {
+        guard !text.isEmpty else { return }
+        do {
+            try clipboardFlow.copyText(text)
+            status = "Text result copied."
+        } catch { report(error, fallback: .clipboardFailed) }
+    }
     func copyImage() async {
         guard let imageURL else { return }
         _ = await copyImageFile(imageURL)

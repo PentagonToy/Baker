@@ -2,7 +2,7 @@
 
 Available in Baker 0.0.9 and later.
 
-Baker recognises formulas and converts PDFs locally by default. Add one optional plugin in **Settings → Advanced → Plugin → Add Plugin ZIP…**, review the code-access prompt, then choose **Baker** or **Plugin first** separately for **Formula OCR**, **PDF → Markdown** and **PDF → LaTeX**. **Baker** processes jobs locally; **Plugin first** tries the adapter before local fallback. The plugin handles its supported operations; text capture stays local. One installed plugin keeps provider selection, credentials and usage unambiguous. Remove it to register a replacement.
+Baker recognises formulas and converts PDFs locally by default. Add one optional plugin in **Settings → Extensions → Add Plugin ZIP…**, review the code-access prompt, then choose **Baker** or **Plugin first** separately for **Formula OCR**, **PDF → Markdown** and **PDF → LaTeX**. **Baker** processes jobs locally; **Plugin first** tries the adapter before local fallback. The plugin handles its supported operations; text capture stays local. One installed plugin keeps provider selection, credentials and usage unambiguous. Remove it to register a replacement.
 
 A plugin is executable code, with your user permissions. It can read files and use the network; Baker does not sandbox it. Install only code you trust and review the provider’s privacy policy, costs and terms. Use documented APIs or integrations you are authorised to use. You are responsible for your use of third-party plugins and services, including permissions and charges; installing a plugin does not grant additional rights under a provider’s terms.
 
@@ -12,11 +12,18 @@ After adding an API-key plugin, enter its key if required and choose **Save Key*
 
 **Test Connection** runs a `probe` without a capture or PDF. For plugins with interactive setup, find it under **Manage Plugin**. Usage counts successful image jobs, PDFs and pages completed through Baker. **Reset…** clears these counts and updates the tracking date. **Baker · Local** counts include jobs completed by local fallback.
 
-If a plugin fails, Baker tries the installed local model once. Cancelled jobs stay cancelled. Baker never retries against another remote service; a failed request may nevertheless have reached the provider and incurred a charge. Install a formula model and the optional Offline Model to make both fallbacks available. The formula popover, workspace and PDF result show the provider that actually completed the job. A local fallback is labelled Baker even when the plugin was preferred. PDF output preferences apply to document conversion, not to copying a recognised formula in another text format.
+If a plugin fails, Baker tries the installed local model once. Cancelled jobs stay cancelled. Baker never retries against another remote service; a failed request may nevertheless have reached the provider and incurred a charge. Install a formula model and the optional Offline Model to make both fallbacks available. Formula and PDF results in the workspace show the provider that actually completed the job. A local fallback is labelled Baker even when the plugin was preferred. PDF output preferences apply to document conversion, not to copying a recognised formula in another text format.
 
 ## Make a plugin
 
-Copy the [adapter example](../../examples/ocr-plugin/), implement its formula and/or PDF functions, and update `plugin.json`. The example deliberately returns failure until implemented. ZIP the manifest and program together, either at the archive root or inside one enclosing folder. Only advertise operations you implement. From the example folder, create the ZIP with `python3 -m zipfile -c ~/Desktop/my-ocr.zip plugin.json plugin.py setup.py`.
+Choose **Create Starter…** in **Settings → Extensions**, or run `baker plugin-starter /absolute/new-folder`. The starter sends a fixed demo formula using only Python’s standard library so you can test the protocol without credentials.
+
+1. Run `baker plugin-check /absolute/new-folder` to execute your development adapter against local fixtures. Use a project you trust.
+2. Run `baker plugin-pack /absolute/new-folder --output /absolute/Starter.zip` to package the manifest and program. Both commands use Baker’s included Python.
+3. Run `baker plugin-install /absolute/Starter.zip` or choose **Add Plugin ZIP…**. Baker asks you to review the code before registering it.
+4. Use **Test Connection** to check the probe, then choose **Plugin first** for Formula OCR to try its demo result. Set the priority back to Baker afterwards.
+
+Replace the fixed result with your recognition implementation and give the plugin a unique ID and name in `plugin.json`. To develop PDF conversion or advanced setup, use the [full adapter example](../../examples/ocr-plugin/). List only the operations you implement.
 
 ```json
 {

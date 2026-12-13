@@ -3,7 +3,7 @@ import AppKit
 /// One retained window per workspace. Closing hides it; reopening preserves its view and position.
 @MainActor
 final class WorkspaceWindows {
-    enum Role: String, CaseIterable { case files, history, formula, result, settings, export, guide }
+    enum Role: String, CaseIterable { case workspace, settings, guide, storage }
     enum Presentation { case activate, passive }
     private var windows: [Role: NSWindow] = [:]
     func existing(_ role: Role) -> NSWindow? { windows[role] }
@@ -35,12 +35,6 @@ final class WorkspaceWindows {
         let width = min(frame.width, screen.width), height = min(frame.height, screen.height)
         return CGRect(x: min(max(frame.minX, screen.minX), screen.maxX - width),
                       y: min(max(frame.minY, screen.minY), screen.maxY - height), width: width, height: height)
-    }
-    func hide(_ roles: Role...) { for role in roles { windows[role]?.orderOut(nil) } }
-    /// Transient popover content is rebuilt on every show; retaining it while closed has no reuse benefit.
-    static func releaseClosedPopoverContent(_ popover: NSPopover) {
-        guard !popover.isShown else { return }
-        popover.contentViewController = nil
     }
     func closeAll() { for window in windows.values { window.close() }; windows.removeAll() }
 }

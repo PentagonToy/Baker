@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "example.baker-starter",
+  "name": "Baker Starter (Demo)",
+  "version": "1.0.0",
+  "executable": "baker-python",
+  "arguments": ["{plugin}/plugin.py"],
+  "operations": ["formula"],
+  "timeout_seconds": 30
+}

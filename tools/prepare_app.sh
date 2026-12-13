@@ -26,8 +26,8 @@ old_resource="$app/Contents/MacOS/Baker_Baker.bundle"
 if [[ -d "$old_resource" ]]; then rm -rf -- "$old_resource"; fi
 cp -R "$source_dir/Sources/BakerCore/Resources/Tessdata" "$app/Contents/Resources/"
 cp -R "$source_dir/Sources/BakerCore/Resources/Fonts" "$app/Contents/Resources/"
-# Replace pinned web resources as a unit to avoid retaining stale vendor files.
-for resource in FormulaPreview WebImport; do
+# Replace bundled resource directories as a unit.
+for resource in FormulaPreview WebImport OCRPluginStarter; do
     if [[ -d "$app/Contents/Resources/$resource" ]]; then rm -rf -- "$app/Contents/Resources/$resource"; fi
     cp -R "$source_dir/Sources/Baker/Resources/$resource" "$app/Contents/Resources/"
 done

@@ -9,6 +9,7 @@ enum CaptureHistoryFilter: String, CaseIterable {
 enum CaptureHistoryItem: Identifiable {
     case image(CaptureRecord), recording(RecordingRecord)
     var id: UUID { switch self { case .image(let r): return r.id; case .recording(let r): return r.id } }
+    var filename: String { switch self { case .image(let r): return r.fileName; case .recording(let r): return r.fileName } }
     var date: Date { switch self { case .image(let r): return r.createdAt; case .recording(let r): return r.createdAt } }
 }
 @MainActor enum CaptureHistoryPresentation {
@@ -17,24 +18,28 @@ enum CaptureHistoryItem: Identifiable {
     }()
     static func age(_ date: Date, relativeTo now: Date = Date()) -> String { abs(date.timeIntervalSince(now)) < 30 ? "Just now" : relativeDate.localizedString(for: date, relativeTo: now) }
 }
-private struct CaptureSearchIdentity: Equatable {
+struct CaptureSearchIdentity: Equatable {
     let query: String
     let revision: Int
     let count: Int
 }
 
-@MainActor private final class CaptureHistoryState: ObservableObject {
+@MainActor final class CaptureHistoryState: ObservableObject {
     @Published var limit = 100
     @Published var query = ""
     @Published var filter = CaptureHistoryFilter.all
     @Published var searchResult: (identity: CaptureSearchIdentity, matches: Set<UUID>)?
-    @Published var selected: UUID?
 }
 
 struct CaptureHistoryView: View {
     @ObservedObject var model: Workbench
     let show: (CaptureRecord) -> Void
-    @StateObject private var state = CaptureHistoryState()
+    @ObservedObject var state: CaptureHistoryState
+    @State private var selecting = false
+    @State private var selection: Set<UUID> = []
+    @State private var confirmingTrash = false
+    @State private var pendingTrash: [CaptureHistoryItem] = []
+    @State private var gridWidth: CGFloat?
     private var query: String { state.query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var searching: Bool { !query.isEmpty && state.searchResult?.identity != searchIdentity }
 
@@ -58,8 +63,8 @@ struct CaptureHistoryView: View {
         return historyContent
             .buttonStyle(BakerButtonStyle()).padding(20).font(BakerTypography.body).tint(BakerTheme.accent).background(BakerTheme.background)
             .frame(minWidth: 720, minHeight: 460)
-            .onChange(of: state.query) { state.limit = 100 }
-            .onChange(of: state.filter) { state.limit = 100 }
+            .onChange(of: state.query) { state.limit = 100; selection.removeAll() }
+            .onChange(of: state.filter) { state.limit = 100; selection.removeAll() }
             .task(id: identity) { await search(identity) }
     }
     private var searchIdentity: CaptureSearchIdentity {
@@ -67,11 +72,36 @@ struct CaptureHistoryView: View {
     }
     private var historyContent: some View {
         let items = items()
-        return VStack(alignment: .leading, spacing: 16) {
-            historyHeader
-            filters(count: items.count)
-            BakerSearchField("Search formulas or filenames", text: $state.query, searching: searching)
+        let selected = items.filter { selection.contains($0.id) }
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
+                historyHeader
+                filters(count: items.count)
+                BakerSearchField("Search formulas or filenames", text: $state.query, searching: searching)
+                if selecting { selectionActions(items: items, selected: selected) }
+            }
+            .frame(maxWidth: items.isEmpty ? nil : gridWidth, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             results(items)
+        }
+        .onChange(of: model.storageDirectory) {
+            selecting = false
+            selection.removeAll()
+            confirmingTrash = false
+            pendingTrash = []
+        }
+        .alert("Move \(pendingTrash.count) selected \(pendingTrash.count == 1 ? "capture" : "captures") to Trash?", isPresented: $confirmingTrash, presenting: pendingTrash) { items in
+            Button("Move to Trash", role: .destructive) {
+                Task {
+                    await model.trashHistorySelection(items)
+                    let remaining = Set(model.captures.map(\.id) + model.recordings.map(\.id))
+                    selection.formIntersection(remaining)
+                    if selection.isEmpty { selecting = false }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("The selected files will be removed from Capture History.")
         }
     }
     private var historyHeader: some View {
@@ -79,20 +109,53 @@ struct CaptureHistoryView: View {
             Text("Capture History").font(BakerTypography.title)
             Spacer()
             Button(action: model.revealCaptures) { Label("Open Folder", systemImage: "folder") }
+                .buttonStyle(.borderless)
+                .font(BakerTypography.control)
+                .frame(minHeight: 32)
         }
     }
+
     private func filters(count: Int) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Picker("Capture type", selection: $state.filter) {
                 ForEach(CaptureHistoryFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 460)
+            }.pickerStyle(.segmented).labelsHidden().fixedSize(horizontal: true, vertical: false)
             Spacer()
-            if !searching {
-                Text(count == 1 ? "1 capture" : "\(count) captures")
-                    .font(BakerTypography.supporting.monospacedDigit()).foregroundStyle(.secondary)
+            Text(count == 1 ? "1 capture" : "\(count) captures")
+                .font(BakerTypography.supporting.monospacedDigit()).foregroundStyle(BakerTheme.secondaryInk)
+                .opacity(searching ? 0 : 1)
+                .accessibilityHidden(searching)
+            Button(selecting ? "Done" : "Select") {
+                selecting.toggle()
+                selection.removeAll()
             }
+            .disabled(model.busy || (!selecting && count == 0))
+            .buttonStyle(BakerButtonStyle(prominent: selecting))
+        }.frame(minHeight: 32)
+    }
+
+    private func selectionActions(items: [CaptureHistoryItem], selected: [CaptureHistoryItem]) -> some View {
+        let allSelected = !items.isEmpty && selected.count == items.count
+        return HStack(spacing: 8) {
+            Text("\(selected.count) selected")
+                .font(BakerTypography.supporting.monospacedDigit()).foregroundStyle(BakerTheme.secondaryInk)
+            Spacer()
+            Button(allSelected ? "Deselect All" : "Select All") {
+                if allSelected { selection.removeAll() }
+                else { selection = Set(items.map(\.id)) }
+            }
+            .disabled(searching || items.isEmpty || model.busy)
+            .help("Select all captures matching the current filter and search")
+            Button(role: .destructive) {
+                pendingTrash = selected
+                confirmingTrash = true
+            } label: {
+                Label("Move to Trash", systemImage: "trash")
+            }
+            .disabled(searching || selected.isEmpty || model.busy)
         }
     }
+
     @ViewBuilder
     private func results(_ items: [CaptureHistoryItem]) -> some View {
         if items.isEmpty {
@@ -102,17 +165,29 @@ struct CaptureHistoryView: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 240, maximum: 320), spacing: 16)], spacing: 16) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 16)], spacing: 16) {
                     ForEach(Array(items.prefix(state.limit))) { item in
-                        switch item {
-                        case .image(let record):
-                            CaptureHistoryCard(model: model, record: record, selected: state.selected == record.id,
-                                select: { state.selected = record.id }, show: { show(record) })
-                        case .recording(let record):
-                            RecordingHistoryCard(model: model, record: record)
+                        Group {
+                            switch item {
+                            case .image(let record):
+                                CaptureHistoryCard(model: model, record: record, show: { show(record) })
+                            case .recording(let record):
+                                RecordingHistoryCard(model: model, record: record)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .accessibilityHidden(selecting)
+                        .overlay {
+                            if selecting {
+                                HistorySelectionButton(filename: item.filename, selected: selection.contains(item.id)) {
+                                    if selection.remove(item.id) == nil { selection.insert(item.id) }
+                                }.disabled(model.busy)
+                            }
                         }
                     }
-                }.padding(2)
+                }
+                .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
                 if state.limit < items.count { Button("Show More") { state.limit += 100 }.padding(.top, 16) }
             }
         }
@@ -120,8 +195,10 @@ struct CaptureHistoryView: View {
     private func search(_ identity: CaptureSearchIdentity) async {
         guard !Task.isCancelled, identity == searchIdentity else { return }
         guard !identity.query.isEmpty else { state.searchResult = nil; return }
+        guard state.searchResult?.identity != identity else { return }
         do {
-            try await Task.sleep(nanoseconds: 180_000_000)
+            // Small histories are cheap to scan on the store actor. Debounce only larger archives.
+            if identity.count > 1_000 { try await Task.sleep(nanoseconds: 180_000_000) }
             let matches = try await model.searchCaptures(identity.query)
             guard !Task.isCancelled, identity == searchIdentity else { return }
             state.searchResult = (identity, matches)
@@ -130,6 +207,33 @@ struct CaptureHistoryView: View {
             state.searchResult = (identity, [])
             model.report(error, fallback: .storageFailed)
         }
+    }
+}
+
+private struct HistorySelectionButton: View {
+    let filename: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            RoundedRectangle(cornerRadius: 12)
+                .fill(selected ? BakerTheme.accent.opacity(0.1) : .clear)
+                .overlay {
+                    if selected { RoundedRectangle(cornerRadius: 12).strokeBorder(BakerTheme.accent, lineWidth: 2) }
+                }
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(selected ? BakerTheme.accent : Color.primary)
+                        .padding(8)
+                        .background(BakerTheme.background, in: Circle())
+                        .padding(12)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(selected ? "Deselect \(filename)" : "Select \(filename)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -150,12 +254,10 @@ private struct CaptureHistoryCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: Workbench
     let record: CaptureRecord
-    let selected: Bool
-    let select: () -> Void
     let show: () -> Void
     @StateObject private var state = CaptureHistoryCardState()
-    @MainActor init(model: Workbench, record: CaptureRecord, selected: Bool, select: @escaping () -> Void, show: @escaping () -> Void) {
-        self.model = model; self.record = record; self.selected = selected; self.select = select; self.show = show
+    @MainActor init(model: Workbench, record: CaptureRecord, show: @escaping () -> Void) {
+        self.model = model; self.record = record; self.show = show
         _state = StateObject(wrappedValue: CaptureHistoryCardState(image: model.cachedThumbnail(record.id)))
     }
     private var formula: Bool { model.savedFormulas[record.id] != nil }
@@ -169,15 +271,14 @@ private struct CaptureHistoryCard: View {
                 else { ProgressView().controlSize(.small) }
             }.aspectRatio(1.618, contentMode: .fit).contentShape(Rectangle())
                 .onTapGesture(count: 2) { if formula { model.openSavedFormula(record.id) } else { openPreview() } }
-                .onTapGesture(perform: select)
                 .accessibilityLabel(formula ? "Formula capture" : "Image capture")
             HStack {
                 Label(formula ? "Formula" : record.isVector ? "SVG" : "Image", systemImage: formula ? "sum" : record.isVector ? "point.topleft.down.to.point.bottomright.curvepath" : "photo").font(BakerTypography.section)
                 Spacer()
-                Text(CaptureHistoryPresentation.age(record.createdAt)).font(BakerTypography.supporting).foregroundStyle(.secondary).lineLimit(1)
+                Text(CaptureHistoryPresentation.age(record.createdAt)).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk).lineLimit(1)
                     .help(record.createdAt.formatted(date: .abbreviated, time: .shortened))
             }
-            Text("\(record.pixelWidth) × \(record.pixelHeight) px").font(BakerTypography.supporting).foregroundStyle(.secondary)
+            Text("\(record.pixelWidth) × \(record.pixelHeight) px").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
             HStack(spacing: 8) {
                 Button(formula ? "Open Formula" : "Show Preview") { if formula { model.openSavedFormula(record.id) } else { openPreview() } }.disabled(model.busy)
                 Spacer(minLength: 0)
@@ -187,8 +288,6 @@ private struct CaptureHistoryCard: View {
                     .frame(width: 88).help("Copy the capture image").accessibilityLabel(state.copied ? "Copied image" : "Copy image")
             }.buttonStyle(BakerButtonStyle())
         }.padding(12).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? BakerTheme.accent : Color.secondary.opacity(0.18), lineWidth: selected ? 2 : 1))
-            .animation(BakerMotion.selection(reduced: reduceMotion), value: selected)
             .animation(BakerMotion.selection(reduced: reduceMotion), value: state.copied)
             .contextMenu {
                 if formula { Button("Open Formula") { model.openSavedFormula(record.id) }.disabled(model.busy) }
@@ -227,10 +326,10 @@ private struct RecordingHistoryCard: View {
             HStack {
                 Label(record.isGIF ? "GIF" : "Video", systemImage: record.isGIF ? "photo.on.rectangle.angled" : "video").font(BakerTypography.section)
                 Spacer()
-                Text(CaptureHistoryPresentation.age(record.createdAt)).font(BakerTypography.supporting).foregroundStyle(.secondary).lineLimit(1)
+                Text(CaptureHistoryPresentation.age(record.createdAt)).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk).lineLimit(1)
                     .help(record.createdAt.formatted(date: .abbreviated, time: .shortened))
             }
-            Text(record.fileName).font(BakerTypography.supporting).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            Text(record.fileName).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk).lineLimit(1).truncationMode(.middle)
             HStack {
                 Button(record.isGIF ? "Open GIF" : "Play Video", action: open)
                 Spacer()
@@ -240,7 +339,6 @@ private struct RecordingHistoryCard: View {
                     .accessibilityLabel(state.copied ? "Copied recording" : "Copy recording")
             }.buttonStyle(BakerButtonStyle())
         }.padding(12).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.secondary.opacity(0.18)))
             .contextMenu {
                 Button(record.isGIF ? "Open GIF" : "Play Video", action: open)
                 Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }

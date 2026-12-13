@@ -2,7 +2,7 @@
 
 Implement `formula` and/or `pdf` in `plugin.py` using a documented API or authorised local runtime. Update the manifest and list only implemented operations. The template returns failure until configured; it makes no network requests.
 
-ZIP `plugin.json`, `plugin.py` and any helper files together, then add the ZIP in Baker → Settings → Advanced → Plugin. For interactive setup, implement the configure operation and add `"configuration": true` to the manifest; Baker then shows Configure… instead of a key field. Keep the setup process in the foreground and return one JSON response when finished. Supply an optional API key through Baker’s Keychain-backed field rather than this package.
+ZIP `plugin.json`, `plugin.py` and any helper files together, then add the ZIP in Baker → Settings → Extensions. For interactive setup, implement the configure operation and add `"configuration": true` to the manifest; Baker then shows Configure… instead of a key field. Keep the setup process in the foreground and return one JSON response when finished. Supply an optional API key through Baker’s Keychain-backed field rather than this package.
 
 See [the complete protocol](https://pentagontoy.github.io/Baker/help/plugins/). Third-party plugins and services follow their own terms and privacy policies. Users and plugin authors must check permissions, costs and permitted use.
 

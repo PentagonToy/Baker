@@ -172,6 +172,21 @@ extension CaptureStore {
         _ = try opened().reconcile(trashing: candidates, trash: trash)
         _ = try reconcileHistory()
     }
+    func trashHistorySelection(captures: [CaptureRecord], recordings: [RecordingRecord]) throws {
+        if !captures.isEmpty {
+            let archive = try opened()
+            let candidates = try captures.map { record in
+                let values = try archive.fileURL(for: record).resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+                guard let size = values.fileSize else {
+                    throw BakerError(message: "A capture size could not be read.", code: .storageFailed)
+                }
+                return CaptureRemovalCandidate(record: record, bytes: size, modified: values.contentModificationDate)
+            }
+            try trashCaptures(candidates)
+        }
+        try RecordingArchive(directory: directory).trash(recordings)
+    }
+
     func trashCapture(_ record: CaptureRecord, trash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) throws {
         let url = try opened().fileURL(for: record)
         let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])

@@ -157,7 +157,7 @@ struct WebImportView: View {
             browser?.close()
             dismiss()
         } else {
-            message = "Wait for the current job to finish or make room in Clipboard & Files."
+            message = "Wait for the current job to finish or make room in Files."
         }
     }
 }
@@ -196,9 +196,9 @@ private struct WebImportBrowserPane: View {
                 }
                 .accessibilityLabel("Go to Address")
                 .disabled(busy)
-                if browser.loading || browser.downloading || busy {
-                    ProgressView().controlSize(.small)
-                }
+                ProgressView().controlSize(.small)
+                    .opacity(browser.loading || browser.downloading || busy ? 1 : 0)
+                    .accessibilityHidden(!browser.loading && !browser.downloading && !busy)
             }
 
             if enteringAddress {
@@ -230,7 +230,8 @@ private struct WebImportBrowserPane: View {
 
             HStack(spacing: 8) {
                 Button("Back to Import", action: back).disabled(busy)
-                Button("Open in Browser") { openURL(browser.initialURL) }
+                Button("Open Original Link") { openURL(browser.initialURL) }
+                    .help("Open the link you entered in your default browser")
                     .disabled(busy)
                 Spacer()
                 Button(browser.pdf == nil ? "Add Page" : "Add PDF", action: use)
@@ -253,7 +254,7 @@ private struct WebImportBrowserPane: View {
     private var status: String {
         if !error.isEmpty { return error }
         if !browser.message.isEmpty { return browser.message }
-        if browser.pdf != nil { return "Ready to add to Clipboard & Files." }
+        if browser.pdf != nil { return "Ready to add to Files." }
         return "Sign in if needed, then choose what to import."
     }
 }

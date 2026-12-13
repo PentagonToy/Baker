@@ -4,7 +4,11 @@ import BakerCore
 import ApplicationServices
 
 @MainActor private final class ScanControlsState: ObservableObject { @Published var options = false }
-@MainActor private final class ScanReviewState: ObservableObject { @Published var confirmRemove = false; @Published var confirmDiscard = false }
+@MainActor private final class ScanReviewState: ObservableObject {
+    @Published var confirmRemove = false
+    @Published var pendingRemoval: UUID?
+    @Published var confirmDiscard = false
+}
 @MainActor private final class ScanPreviewState: ObservableObject { @Published var image: NSImage?; @Published var failed = false }
 
 struct ScanControls: View {
@@ -71,10 +75,12 @@ struct ScanReview: View {
                     Button("Discard Scan…", role: .destructive) { state.confirmDiscard = true }
                 } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).fixedSize().disabled(session.working).accessibilityLabel("Scan actions")
                 Spacer()
-                Button { session.continueCapture() } label: { Label("Add Pages", systemImage: "plus") }
-                    .buttonStyle(BakerButtonStyle()).disabled(session.working)
-                Button("Save PDF…") { session.savePDF() }.buttonStyle(BakerButtonStyle(prominent: true))
-                    .disabled(session.pages.isEmpty || session.working)
+                if !session.pages.isEmpty {
+                    Button { session.continueCapture() } label: { Label("Add Pages", systemImage: "plus") }
+                        .buttonStyle(BakerButtonStyle()).disabled(session.working)
+                    Button("Save PDF…") { session.savePDF() }.buttonStyle(BakerButtonStyle(prominent: true))
+                        .disabled(session.working)
+                }
             }.padding(16)
             Divider()
             Group {
@@ -101,8 +107,12 @@ struct ScanReview: View {
                     Button { session.moveSelected(1) } label: { Image(systemName: "arrow.right") }
                         .disabled(index + 1 >= session.pages.count || session.working).help("Move page later").accessibilityLabel("Move page later")
                     Button("Retake") { session.continueCapture(retake: session.selected) }.disabled(session.working)
-                    Button { state.confirmRemove = true } label: { Image(systemName: "trash") }
-                        .disabled(session.working).help("Remove this page").accessibilityLabel("Remove page")
+                    Button {
+                        guard let page else { return }
+                        state.pendingRemoval = page.id
+                        state.confirmRemove = true
+                    } label: { Image(systemName: "trash") }
+                        .disabled(page == nil || session.working).help("Remove this page").accessibilityLabel("Remove page")
                 }.buttonStyle(BakerButtonStyle()).padding(.horizontal, 16).padding(.vertical, 10)
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal) {
@@ -143,10 +153,12 @@ struct ScanReview: View {
                 Button("Keep Scan", role: .cancel) {}
                 Button("Discard", role: .destructive, action: session.discard)
             } message: { Text("The working pages will be removed. Saved PDFs are kept.") }
-            .alert("Remove this page?", isPresented: $state.confirmRemove) {
+            .alert("Remove this page?", isPresented: $state.confirmRemove, presenting: state.pendingRemoval) { id in
                 Button("Cancel", role: .cancel) {}
-                Button("Remove Page", role: .destructive, action: session.removeSelected)
-            } message: { Text("You can capture it again before saving the PDF.") }
+                Button("Remove Page", role: .destructive) { session.removePage(id) }
+            } message: { _ in
+                Text("You can capture it again before saving the PDF.")
+            }
     }
 }
 

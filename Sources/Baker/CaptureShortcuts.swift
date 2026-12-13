@@ -211,10 +211,18 @@ struct CaptureShortcutSettings: View {
                     ShortcutRecorder(binding: shortcuts.bindings[action], changed: { shortcuts.set(action, $0) }, recordingChanged: { active in
                         if active { shortcuts.beginRecording() } else { shortcuts.endRecording() }
                     }).frame(width: 175, height: 28)
-                    Button { shortcuts.set(action, nil) } label: { Image(systemName: "xmark.circle") }.buttonStyle(.plain).help("Clear shortcut")
+                    ZStack {
+                        Color.clear.accessibilityHidden(true)
+                        if shortcuts.bindings[action] != nil {
+                            Button { shortcuts.set(action, nil) } label: { Image(systemName: "xmark.circle") }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Clear \(title) shortcut")
+                                .help("Clear shortcut")
+                        }
+                    }.frame(width: 24, height: 28)
                 }
             }
-            Text("Use Command or Control with a key. Baker shortcuts pause while recording. Escape cancels; Delete clears.").font(BakerTypography.supporting).foregroundStyle(.secondary)
+            Text("Use Command or Control with a key. Baker shortcuts pause while recording. Escape cancels; Delete clears.").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
             if let message = shortcuts.message { Text(message).font(BakerTypography.supporting).foregroundStyle(.orange) }
         }
     }

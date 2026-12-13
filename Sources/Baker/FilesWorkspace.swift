@@ -52,20 +52,6 @@ struct InboxFile: Identifiable {
 }
 
 @MainActor
-final class FilesWorkspaceWindow: NSWindow {
-    init() {
-        super.init(contentRect: CGRect(x: 0, y: 0, width: 740, height: 600), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        hidesOnDeactivate = false
-        level = .normal
-        collectionBehavior = [.fullScreenAuxiliary]
-        isReleasedWhenClosed = false
-        contentMinSize = NSSize(width: 680, height: 520)
-    }
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { true }
-}
-
-@MainActor
 final class FilesInbox: ObservableObject {
     @Published var items: [InboxFile] = []
     @Published var sourceOutput: SourceOutput = .markdown
@@ -78,8 +64,10 @@ final class FilesInbox: ObservableObject {
     weak var presentationWindow: NSWindow?
     private(set) var filePicker: NSOpenPanel?
     init(model: Workbench) { self.model = model }
-    func add(_ urls: [URL]) {
-        guard !running else { return }
+    @discardableResult
+    func add(_ urls: [URL]) -> [UUID] {
+        guard !running else { return [] }
+        var added: [UUID] = []
         for url in urls {
             guard items.count < 50 else { message = "Add up to 50 files at a time."; break }
             guard url.isFileURL else { message = "Drop local image or PDF files."; continue }
@@ -90,8 +78,11 @@ final class FilesInbox: ObservableObject {
                 if case let .file(existing) = $0.source { return existing.standardizedFileURL == url.standardizedFileURL }
                 return false
             }) else { continue }
-            items.append(InboxFile(source: .file(url)))
+            let item = InboxFile(source: .file(url))
+            items.append(item)
+            added.append(item.id)
         }
+        return added
     }
 
     func addWebContent(_ item: WebImportCandidate) -> Bool {
@@ -108,11 +99,13 @@ final class FilesInbox: ObservableObject {
         return !model.canConvertDocument(format: format)
     }
 
-    func browse() {
+    func browse() { browse(onlyPDFs: false) }
+
+    func browse(onlyPDFs: Bool) {
         guard !running, !model.busy else { return }
         if let filePicker { filePicker.makeKeyAndOrderFront(nil); return }
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.image, .pdf]; panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = onlyPDFs ? [.pdf] : [.image, .pdf]; panel.allowsMultipleSelection = true
         panel.canChooseFiles = true; panel.canChooseDirectories = false
         filePicker = panel
         NSApp.activate(ignoringOtherApps: true)
@@ -130,6 +123,15 @@ final class FilesInbox: ObservableObject {
     func clear() {
         guard !running else { return }
         folders.forEach { try? FileManager.default.removeItem(at: $0) }; folders = []; items = []; message = ""
+    }
+    func requeue(_ id: UUID) {
+        guard !running, !model.busy, let index = items.firstIndex(where: { $0.id == id }),
+              items[index].phase == .failed || items[index].phase == .cancelled else { return }
+        items[index].phase = .waiting
+        items[index].message = "Waiting"
+        items[index].progress = nil
+        items[index].provider = nil
+        items[index].export = nil
     }
     func start() {
         guard !running, !model.busy, hasWaitingItems else { return }
@@ -203,6 +205,10 @@ final class FilesInbox: ObservableObject {
                     }
                     let access = source.startAccessingSecurityScopedResource()
                     defer { if access { source.stopAccessingSecurityScopedResource() } }
+                    if case .file = item,
+                       (try? source.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) != true {
+                        throw BakerError(message: "The source file is unavailable. Restore it, then queue it again.", code: .invalidInput)
+                    }
                     if item.isDocument {
                         var summary = "Saved to save folder"
                         if let format {
@@ -234,7 +240,8 @@ final class FilesInbox: ObservableObject {
                             items[index].provider = report.provider
                             items[index].export = report.destination
                             let warning = report.warnings.first { $0.contains("figures still use online links") }
-                            summary = "\(report.totalPages) pages · " + summary + (warning.map { " · " + $0 } ?? "")
+                            let pageCount = report.totalPages == 1 ? "1 page" : "\(report.totalPages) pages"
+                            summary = pageCount + " · " + summary + (warning.map { " · " + $0 } ?? "")
                         } else {
                             items[index].provider = "Baker · Local"
                             items[index].export = source
@@ -262,13 +269,13 @@ final class FilesInbox: ObservableObject {
                     }
                     items[index].phase = .ready
                 } catch is CancellationError {
-                    items[index].phase = .cancelled; items[index].message = "Cancelled"; break
+                    items[index].phase = .cancelled
+                    items[index].message = "Cancelled"
+                    items[index].export = nil
+                    break
                 } catch {
                     items[index].phase = .failed; items[index].message = BakerError.wrapping(error).userDescription
                 }
-            }
-            for index in items.indices where items[index].phase == .waiting {
-                if Task.isCancelled { items[index].phase = .cancelled; items[index].message = "Cancelled" }
             }
             if !Task.isCancelled { model.playCaptureFeedback(success: !items.contains { $0.phase == .failed }) }
         }
@@ -317,88 +324,134 @@ struct FilesWorkspace: View {
     }
     var body: some View {
         let hasWaitingDocuments = inbox.hasWaitingDocuments
+        let hasWaitingImages = inbox.items.contains { $0.phase == .waiting && !$0.source.isDocument }
+        let startTitle = hasWaitingDocuments && hasWaitingImages ? "Process Files"
+            : hasWaitingDocuments ? (inbox.sourceOutput == .pdf ? "Save PDFs" : "Convert PDFs") : "Import Images"
         let preparingEngine = inbox.running && !model.busy && pdfSetup.working
             && hasWaitingDocuments && inbox.sourceOutput.conversion != nil
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Clipboard & Files").font(BakerTypography.title)
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Files").font(BakerTypography.title)
+                    Text("Convert PDFs to Markdown or LaTeX, or import images.")
+                        .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                }
                 Spacer()
                 Menu {
-                    Button("Choose Files…", action: inbox.browse)
+                    if !inbox.items.isEmpty { Button("Choose Files…", action: inbox.browse) }
                     Button("Import Web Content…") { showingWebImport = true }
                     Divider()
                     Button("Open Clipboard Image") { model.pasteImage() }
-                    Button("Read Clipboard Text") { model.pasteImage(recogniseText: true) }
-                } label: { Label("Add Sources", systemImage: "plus") }
-                    .fixedSize().disabled(model.busy || inbox.running)
+                    Button("Read Clipboard Image Text") { model.pasteImage(recogniseText: true) }
+                } label: { Label(inbox.items.isEmpty ? "Other Sources" : "Add Sources", systemImage: "plus") }
+                    .menuStyle(.borderlessButton).fixedSize().frame(height: 32).disabled(model.busy || inbox.running)
             }
-            Label("Drop images and PDFs here", systemImage: "square.and.arrow.down.on.square")
-                .font(BakerTypography.section).frame(maxWidth: .infinity).padding(18)
-                .background(inbox.targeted ? BakerTheme.accent.opacity(0.1) : Color.secondary.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(inbox.targeted ? BakerTheme.accent : Color.secondary.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [6])))
-                .onDrop(of: [UTType.fileURL.identifier], isTargeted: $inbox.targeted) { providers in
-                    guard !model.busy, !inbox.running else { return false }
-                    for provider in providers.prefix(50) {
-                        provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { value, _ in
-                            let url = (value as? URL) ?? (value as? Data).flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
-                            if let url { Task { @MainActor in inbox.add([url]) } }
-                        }
-                    }
-                    return true
-                }
-            HStack {
-                if hasWaitingDocuments || (inbox.running && inbox.items.contains { $0.source.isDocument }) {
-                    Picker("Source output", selection: $inbox.sourceOutput) {
-                        ForEach(SourceOutput.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }.frame(width: 220).disabled(model.busy || inbox.running)
-                }
-                Spacer()
-                if inbox.running {
-                    Button("Cancel", action: inbox.cancel)
-                } else {
-                    Button("Clear", action: inbox.clear).disabled(model.busy || (inbox.items.isEmpty && inbox.message.isEmpty))
-                    Button(hasWaitingDocuments || !inbox.hasWaitingItems ? "Convert Files" : "Import Images", action: inbox.start)
-                        .buttonStyle(BakerButtonStyle(prominent: true)).disabled(model.busy || !inbox.hasWaitingItems)
-                }
-            }
-            if inbox.needsPDFEngine || preparingEngine {
-                PDFEngineSetupView(setup: pdfSetup, inUse: model.busy, showsCancel: !inbox.running)
-            }
-            List(inbox.items) { file in
-                HStack(alignment: .firstTextBaseline) {
-                    Image(systemName: file.source.isWeb ? "globe" : (file.source.isDocument ? "doc.richtext" : "photo"))
-                        .frame(width: 16)
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Text(file.source.name).lineLimit(1)
-                            if let provider = file.provider { RecognitionProviderLabel(provider: provider) }
-                        }
-                        Text(file.message).font(BakerTypography.supporting).foregroundStyle(file.phase == .failed ? .red : .secondary).lineLimit(2).help(file.message)
-                        if file.phase == .processing, let progress = file.progress { DocumentProgressView(progress: progress).frame(maxWidth: .infinity) }
+            if inbox.items.isEmpty {
+                Spacer(minLength: 0)
+                dropArea(empty: true)
+                    .frame(maxWidth: 480).frame(maxWidth: .infinity)
+                Spacer(minLength: 70)
+            } else {
+                dropArea(empty: false)
+                HStack {
+                    if hasWaitingDocuments || (inbox.running && inbox.items.contains { $0.source.isDocument }) {
+                        Picker("Source output", selection: $inbox.sourceOutput) {
+                            ForEach(SourceOutput.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }.frame(width: 220).disabled(model.busy || inbox.running)
                     }
                     Spacer()
-                    if file.phase == .processing && file.progress == nil { ProgressView().controlSize(.small) }
-                    if file.phase != .processing, let export = file.export {
-                        Button("Open") { NSWorkspace.shared.open(export) }
-                        Button("Save As…") { inbox.save(file) }
-                            .disabled(model.busy || inbox.running)
-                    }
-                    if let capture = file.capture { Button("Formula") { model.selectCapture(capture, action: .formula) }.disabled(model.busy) }
-                }
-                .padding(.vertical, 4)
-                .contentShape(Rectangle())
-                .contextMenu {
-                    if file.phase == .ready, let export = file.export {
-                        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([export]) }
+                    if inbox.running {
+                        Button("Cancel", action: inbox.cancel)
+                    } else {
+                        Button("Clear", action: inbox.clear).disabled(model.busy || (inbox.items.isEmpty && inbox.message.isEmpty))
+                        if inbox.hasWaitingItems {
+                            Button(startTitle, action: inbox.start)
+                                .buttonStyle(BakerButtonStyle(prominent: true)).disabled(model.busy)
+                        }
                     }
                 }
-            }.scrollContentBackground(.hidden).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+                if inbox.needsPDFEngine || preparingEngine {
+                    PDFEngineSetupView(setup: pdfSetup, inUse: model.busy, showsCancel: !inbox.running)
+                }
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(inbox.items) { file in
+                            fileRow(file)
+                        }
+                    }.padding(16)
+                }.background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+            }
             if !inbox.message.isEmpty {
-                Text(inbox.message).font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text(inbox.message).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
             }
         }
         .sheet(isPresented: $showingWebImport) { WebImportView(add: inbox.addWebContent) }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: inbox.targeted)
         .buttonStyle(BakerButtonStyle()).font(BakerTypography.body).tint(BakerTheme.accent).padding(20).foregroundStyle(BakerTheme.ink).background(BakerTheme.background).frame(minWidth: 680, minHeight: 520)
+    }
+    private func fileRow(_ file: InboxFile) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: file.source.isWeb ? "globe" : (file.source.isDocument ? "doc.richtext" : "photo"))
+                    .frame(width: 16)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(file.source.name).lineLimit(1)
+                        if let provider = file.provider { RecognitionProviderLabel(provider: provider) }
+                    }
+                    Text(file.message).font(BakerTypography.supporting).foregroundStyle(file.phase == .failed ? .red : BakerTheme.secondaryInk).lineLimit(2).help(file.message)
+                }
+                Spacer()
+                if file.phase == .processing && file.progress == nil { ProgressView().controlSize(.small) }
+                if file.phase == .ready, let export = file.export {
+                    Button("Open") { NSWorkspace.shared.open(export) }
+                    Button("Save As…") { inbox.save(file) }
+                        .disabled(model.busy || inbox.running)
+                }
+                if file.phase == .failed || file.phase == .cancelled {
+                    Button("Queue Again") { inbox.requeue(file.id) }
+                        .disabled(model.busy || inbox.running)
+                }
+                if let capture = file.capture { Button("Formula") { model.selectCapture(capture, action: .formula) }.disabled(model.busy) }
+            }
+            if file.phase == .processing, let progress = file.progress {
+                DocumentProgressView(progress: progress)
+                    .padding(.leading, 24)
+            }
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if file.phase == .ready, let export = file.export {
+                Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([export]) }
+            }
+        }
+    }
+    private func dropArea(empty: Bool) -> some View {
+        VStack(spacing: empty ? 12 : 0) {
+            Label("Drop images and PDFs here", systemImage: "square.and.arrow.down.on.square")
+                .font(BakerTypography.section)
+            if empty {
+                Button("Choose Files…", action: inbox.browse)
+                    .buttonStyle(BakerButtonStyle(prominent: true))
+                    .disabled(model.busy || inbox.running)
+            }
+        }
+        .frame(maxWidth: .infinity).padding(empty ? 36 : 16)
+        .background(inbox.targeted ? BakerTheme.accent.opacity(0.1) : Color.secondary.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(inbox.targeted ? BakerTheme.accent : BakerTheme.border, style: StrokeStyle(lineWidth: 1, dash: [6]))
+        }
+        .onDrop(of: [UTType.fileURL.identifier], isTargeted: $inbox.targeted) { providers in
+            guard !model.busy, !inbox.running else { return false }
+            for provider in providers.prefix(50) {
+                provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { value, _ in
+                    let url = (value as? URL) ?? (value as? Data).flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
+                    if let url { Task { @MainActor in inbox.add([url]) } }
+                }
+            }
+            return true
+        }
     }
 }

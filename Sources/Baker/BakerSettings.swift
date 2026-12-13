@@ -3,9 +3,9 @@ import BakerCore
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable {
-    case general = "General", capture = "Capture", formula = "Formula", storage = "Storage", shortcuts = "Shortcuts", menu = "Menu", advanced = "Advanced"
+    case general = "General", capture = "Capture", formula = "Formula", storage = "Storage", shortcuts = "Shortcuts", menu = "Menu", extensions = "Extensions", advanced = "Advanced"
     var symbol: String {
-        switch self { case .general: return "gearshape"; case .capture: return "viewfinder"; case .shortcuts: return "command"; case .menu: return "list.bullet"; case .formula: return "sum"; case .storage: return "externaldrive"; case .advanced: return "slider.horizontal.3" }
+        switch self { case .general: return "gearshape"; case .capture: return "viewfinder"; case .shortcuts: return "command"; case .menu: return "list.bullet"; case .formula: return "sum"; case .storage: return "externaldrive"; case .extensions: return "puzzlepiece.extension"; case .advanced: return "slider.horizontal.3" }
     }
 }
 extension BakerError.Recovery {
@@ -55,11 +55,10 @@ struct BakerSettings: View {
                     if let icon = BakerImages.appIcon(dark: colorScheme == .dark) { Image(nsImage: icon).resizable().scaledToFit().frame(width: 36, height: 36) }
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Baker").font(BakerTypography.section)
-                        Text("Version " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Development")).font(BakerTypography.supporting).foregroundStyle(.secondary)
+                        Text("Version " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Development")).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
                     }
                 }.padding(10)
             }.padding(12).frame(width: 184).background(BakerTheme.sidebar)
-            Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text(state.page.rawValue).font(BakerTypography.title).padding(.bottom, 2)
@@ -90,9 +89,7 @@ struct BakerSettings: View {
         case .capture:
             card("Capture behavior") {
                 toggle("Hide desktop icons", value: $model.hideDesktopIcons)
-                Divider()
                 toggle("Capture sounds", value: $model.captureSounds)
-                Divider()
                 HStack {
                     Text("Quick previews"); Spacer()
                     Picker("Quick previews", selection: $model.visibleCaptures) {
@@ -103,11 +100,9 @@ struct BakerSettings: View {
             }
             card("Clipboard & text") {
                 toggle("Copy captured images", value: $model.copyCapturedImages)
-                Divider()
                 toggle("Copy recognised text", value: $model.copyRecognisedText)
-                Divider()
                 toggle("Open text editor after recognition", value: $model.showResults)
-                Text("Formulas copy your selected format and open below the menu bar.").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text("Formulas copy your selected format and open in the workspace.").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
             }
             OCRLanguageSettings(selection: model.selectedOCRLanguages, setLanguage: model.setOCRLanguage)
             card("Screen Recording") { ScreenRecordingPermissionView(permission: model.screenRecordingPermission, busy: model.busy, reopen: { model.onReopen?() }) }
@@ -120,7 +115,7 @@ struct BakerSettings: View {
                         .help("Existing files stay in their previous folder.")
                     Button("Open Folder", action: model.revealCaptures)
                 }
-                Text("Captures, recordings, PDF exports and history.").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text("Captures, recordings, PDF exports and history.").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
             }
             HistorySettings(model: model, confirmFormulaClear: $state.confirmFormulaClear)
             card("Maintenance") {
@@ -130,8 +125,7 @@ struct BakerSettings: View {
                     Button("Clear Preview Caches", action: model.clearPreviewCache).fixedSize()
                 }
                 Text("Also removes history entries for files deleted in Finder.")
-                    .font(BakerTypography.supporting).foregroundStyle(.secondary)
-                Divider()
+                    .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
                 HStack {
                     Text("Settings presets")
                     Spacer()
@@ -152,16 +146,16 @@ struct BakerSettings: View {
                     Text("Font"); Spacer()
                     Picker("Font", selection: $model.mathFont) { ForEach(MathFont.allCases, id: \.self) { Text($0.rawValue).tag($0.rawValue) } }.labelsHidden().frame(width: 210, alignment: .trailing)
                 }
-                Divider()
                 Text("𝑥² + 𝛼𝑥 + ½ = 0").font(Font(model.selectedMathFont.resolvedFont)).padding(.vertical, 12)
                 if let url = model.selectedMathFont.bundledFontURL {
                     Button("Install for Other Apps…") { NSWorkspace.shared.open(url) }.help("Open Font Book to install this font for Keynote and other apps")
                 }
-                Text(model.selectedMathFont.installedFont == nil ? "Font unavailable; using \(model.selectedMathFont.resolvedFont.familyName ?? "system font")." : "Pasted Unicode text includes this font.").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text(model.selectedMathFont.installedFont == nil ? "Font unavailable; using \(model.selectedMathFont.resolvedFont.familyName ?? "system font")." : "Pasted Unicode text includes this font.").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
             }
-        case .advanced:
+        case .extensions:
             OCRPluginSettings(plugins: model.plugins, busy: model.busy)
             LocalUsageSettings(usage: model.usage, busy: model.busy)
+        case .advanced:
             card("Offline Model") {
                 PDFEngineSetupView(setup: model.pdfEngineSetup, inUse: model.busy, embedded: true)
             }

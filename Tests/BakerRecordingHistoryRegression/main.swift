@@ -34,4 +34,27 @@ try Data("invalid".utf8).write(to: invalid)
 do { _ = try archive.add(fixtures.appendingPathComponent("synthetic.mp4")); fatalError("Damaged history overwritten") } catch { checks += 1 }
 check(files.fileExists(atPath: folder.appendingPathComponent(saved[1].fileName).path), "Index failure preserves saved GIF")
 check(try String(contentsOf: invalid, encoding: .utf8) == "invalid", "Damaged index preserved")
+let removalDirectory = output.appendingPathComponent("trash-test-\(UUID())")
+let removalArchive = RecordingArchive(directory: removalDirectory)
+let first = try removalArchive.add(fixtures.appendingPathComponent("synthetic.mp4"))
+let second = try removalArchive.add(fixtures.appendingPathComponent("synthetic.gif"))
+let sourceURL = removalDirectory.appendingPathComponent(first.fileName)
+let simulatedTrash = output.appendingPathComponent("trashed-\(UUID()).mp4")
+var attemptedMove = false
+do {
+    try removalArchive.trash([first, first]) { _ in attemptedMove = true }
+    fatalError("Duplicate recording accepted")
+} catch { check(!attemptedMove, "Reject duplicate selections before moving any file") }
+do {
+    try removalArchive.trash([first, second]) { url in
+        if url == sourceURL { try files.moveItem(at: url, to: simulatedTrash) }
+        else { throw BakerError(message: "Simulated Trash failure", code: .storageFailed) }
+    }
+    fatalError("Trash failure was not reported")
+} catch {
+    check(files.fileExists(atPath: simulatedTrash.path), "First item can be recovered")
+    check(try removalArchive.records() == [second], "Partial failure leaves the remaining item in history")
+}
+try removalArchive.trash([second]) { try files.moveItem(at: $0, to: output.appendingPathComponent("trashed-\(UUID()).gif")) }
+check(try RecordingArchive(directory: removalDirectory).records().isEmpty, "Retry persists the updated history")
 print("Passed \(checks) recording history checks")

@@ -24,6 +24,7 @@ struct ScanSetup: View {
                 Text("Scan pages").font(BakerTypography.title)
                 Spacer()
                 Image(systemName: "doc.viewfinder").font(.system(size: 20, weight: .medium)).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }.padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 20)
             HStack(alignment: .top, spacing: 24) {
                 source.frame(width: 300)
@@ -48,17 +49,17 @@ struct ScanSetup: View {
             }.padding(.horizontal, 24).padding(.bottom, 22)
             if !session.accessibilityAllowed {
                 HStack {
-                    Label("Control access needed", systemImage: "lock").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                    Label("Auto Scan requires control access", systemImage: "lock").font(BakerTypography.supporting).foregroundStyle(.secondary)
                     Spacer()
                     Button("Allow…", action: session.openAccessibilitySettings).buttonStyle(BakerButtonStyle())
                 }.padding(.horizontal, 24).padding(.bottom, 16)
             }
             Divider()
-            HStack {
-                Button("Manual") { session.beginConfiguredScan(automatic: false) }
-                    .buttonStyle(BakerButtonStyle()).disabled(session.sourceName == nil)
+            HStack(spacing: 8) {
                 Spacer()
-                Button("Start Scan") { session.beginConfiguredScan(automatic: true) }
+                Button("Manual Scan") { session.beginConfiguredScan(automatic: false) }
+                    .buttonStyle(BakerButtonStyle()).disabled(session.sourceName == nil)
+                Button("Auto Scan") { session.beginConfiguredScan(automatic: true) }
                     .buttonStyle(BakerButtonStyle(prominent: true)).disabled(!session.accessibilityAllowed || session.sourceName == nil)
                     .keyboardShortcut(.defaultAction)
             }.padding(.horizontal, 24).padding(.vertical, 16)
@@ -81,11 +82,12 @@ struct ScanSetup: View {
                     }
                 }.frame(height: 174).clipShape(RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(BakerTheme.border))
-                HStack(spacing: 6) {
-                    Text(session.sourceName ?? "Capture source").font(BakerTypography.supporting)
-                        .foregroundStyle(session.sourceName == nil ? .secondary : .primary).lineLimit(1).truncationMode(.middle)
-                    Spacer(minLength: 0)
-                    Image(systemName: session.sourceName == nil ? "plus" : "arrow.triangle.2.circlepath").foregroundStyle(.secondary)
+                if let name = session.sourceName {
+                    HStack(spacing: 6) {
+                        Text(name).font(BakerTypography.supporting).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.secondary)
+                    }
                 }
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).disabled(session.working).help("Choose or change the reader window")

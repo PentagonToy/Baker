@@ -60,6 +60,7 @@ struct DocumentProgress {
     static let sidebar = colour(0xE2E6EB, dark: 0x1A1F24)
     static let surface = colour(0xF8F9FB, dark: 0x282F36)
     static let ink = colour(0x262C33, dark: 0xE8EBEE)
+    static let secondaryInk = colour(0x545E69, dark: 0xADB7C2, highLight: 0x3E4650, highDark: 0xD4DBE3)
     static let border = colour(0xD1D7DF, dark: 0x414A55, highLight: 0x8F9BAA, highDark: 0x8C98A6)
     static let accent = colour(0x8B581F, dark: 0xEDBA68, highLight: 0x704315, highDark: 0xFFE9BE)
     static let success = accent
@@ -81,7 +82,7 @@ struct DocumentProgressView: View {
                 let detail = progress.fraction.map { fraction in
                     "\(Int(fraction * 100))% · \(progress.completed)/\(progress.total) pages · \(timing)"
                 } ?? timing
-                Text(detail).font(BakerTypography.supporting.monospacedDigit()).foregroundStyle(.secondary)
+                Text(detail).font(BakerTypography.supporting.monospacedDigit()).foregroundStyle(BakerTheme.secondaryInk)
             }
         }
     }

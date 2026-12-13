@@ -6,9 +6,21 @@ struct BakerMenuGroup: Identifiable {
     let title: String
     let entries: [(id: String, title: String)]
     static let all: [Self] = [
-        .init(id: "capture", title: "Capture", entries: [("captureAll", "All"), ("captureRegion", "Area"), ("captureWindow", "Window…"), ("repeatCaptureArea", "Repeat Area"), ("captureScroll", "Scrolling"), ("captureScan", "Scan…"), ("captureText", "Text"), ("captureFormula", "Formula"), ("recordScreen", "Record…")]),
-        .init(id: "files", title: "Clipboard & Files", entries: [("openImage", "Open Files"), ("newFormulaWorkspace", "Formula Workspace"), ("pasteImage", "Open Clipboard Image"), ("readClipboard", "Read Clipboard Text")]),
-        .init(id: "recent", title: "Recent", entries: [("openCaptureFolder", "Open Capture Folder"), ("showPreview", "Last Capture"), ("showHistory", "Capture History"), ("showResult", "Last Result"), ("showExport", "Last Export")])
+        .init(id: "capture", title: "Capture", entries: [
+            ("captureRegion", "Capture Area"), ("captureText", "Copy Text from Screen"),
+            ("captureFormula", "Recognise Formula"), ("recordScreen", "Record Screen…"), ("captureScan", "Scan to PDF…"),
+            ("captureAll", "Capture Display"), ("captureWindow", "Capture Window…"),
+            ("captureScroll", "Capture Scrolling Area"), ("repeatCaptureArea", "Repeat Capture Area")
+        ]),
+        .init(id: "files", title: "Workspace", entries: [
+            ("openImage", "Open Workspace"), ("choosePDF", "Convert PDF…"), ("newFormulaWorkspace", "Open Formula Workspace"),
+            ("pasteImage", "Open Clipboard Image"), ("readClipboard", "Read Clipboard Image Text")
+        ]),
+        .init(id: "recent", title: "History", entries: [
+            ("showHistory", "Capture History"), ("openCaptureFolder", "Open Capture Folder"),
+            ("showPreview", "Last Capture"),
+            ("showResult", "Last Text Result"), ("showExport", "Last Export")
+        ])
     ]
 }
 
@@ -62,6 +74,15 @@ struct BakerMenuLayout: Codable, Equatable {
     var orderedGroups: [BakerMenuGroup] {
         ordered(BakerMenuGroup.all.map(\.id), saved: groups).compactMap { id in BakerMenuGroup.all.first { $0.id == id } }
     }
+    func secondaryEntries(in group: BakerMenuGroup) -> Set<String> {
+        guard entries[group.id] == nil else { return [] }
+        switch group.id {
+        case "capture": return ["captureAll", "captureWindow", "captureScroll", "repeatCaptureArea"]
+        case "recent": return ["showPreview", "showResult", "showExport"]
+        default: return []
+        }
+    }
+
     func orderedEntries(_ group: BakerMenuGroup) -> [String] { ordered(group.entries.map(\.id), saved: entries[group.id] ?? []) }
 }
 
@@ -95,7 +116,7 @@ struct MenuLayoutSettings: View {
     init(preferences: UserDefaults = .standard) { _draft = StateObject(wrappedValue: MenuLayoutDraft(preferences: preferences)) }
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Drag the handles to reorder groups or commands within a group. Untick a command to hide it.")
+            Text("Drag the handles to reorder groups or commands within a group. Untick a command to hide it. Reordering commands in a group makes its commands appear together at the top level.")
                 .font(BakerTypography.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ForEach(draft.value.orderedGroups) { group in
                 VStack(alignment: .leading, spacing: 12) {
@@ -119,14 +140,14 @@ struct MenuLayoutSettings: View {
                 }.padding(18).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 14))
             }
             Text("Settings, Quit and active Stop/Cancel commands remain available. Hidden commands keep their assigned global shortcuts.")
-                .font(BakerTypography.supporting).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Restore Defaults") { draft.value = BakerMenuLayout() }
                 Spacer()
                 Button("Revert") { draft.value = draft.applied }.disabled(draft.value == draft.applied)
                 Button("Apply", action: draft.apply).buttonStyle(.borderedProminent).disabled(draft.value == draft.applied)
             }
-            Text("Apply updates the next menu opening. No restart is needed.").font(BakerTypography.supporting).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("Apply updates the next menu opening. No restart is needed.").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk).fixedSize(horizontal: false, vertical: true)
         }
     }
     private func handle(_ id: String, name: String, group: String?) -> some View {

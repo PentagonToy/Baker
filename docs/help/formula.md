@@ -1,10 +1,10 @@
 # Formula help
 
-The capture popover identifies local processing. Historical results with an unrecognised model identifier display **Saved result**; their text remains available without running OCR again.
+The Formula workspace identifies the recognition provider. Historical results with an unrecognised model identifier display **Saved result**; their text remains available without running OCR again.
 
 Crop one equation clearly. Compare the original and rendered result, especially signs, scripts and matrix entries.
 
-Captured formulas appear in a popover below the Baker menu-bar icon and copy automatically. Click outside to dismiss it, or choose **Workspace** for detailed review.
+Captured formulas open in the Formula workspace and copy automatically. Use the sidebar to return to Files, Text Result or Capture History.
 
 ## Recognition engine
 
@@ -16,7 +16,7 @@ Texo is a fast, low-memory option in our tests; Pix2Text remains a balanced choi
 
 In **Formula Workspace**, choose **Capture**, drop an image or edited capture thumbnail, or choose **New → Open Image…**.
 
-**New → Empty Workspace** opens a blank input and keeps history. The grid button lists saved equations, and the arrows move between results. From an empty workspace, the left arrow returns to the last selected equation. Saved results reopen without rerunning OCR.
+**New → Empty Workspace** opens a blank input and keeps history. **Edit** opens the source editor in Formula. **Apply & Copy** saves your edit and returns to the preview. The grid button lists saved equations, and the arrows move between results. From an empty workspace, the left arrow returns to the last selected equation. Saved results reopen without rerunning OCR.
 
 The workspace opens with the rendered equation. Choose **Original** or **Both** to compare it with the capture.
 

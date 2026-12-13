@@ -1,6 +1,3 @@
-@MainActor final class VisiblePopoverFixture: NSPopover {
-    override var isShown: Bool { true }
-}
 import AppKit
 import SwiftUI
 
@@ -29,22 +26,18 @@ import SwiftUI
     check(creations == WorkspaceWindows.Role.allCases.count, "Exactly one window per role")
     state.page = .advanced
     check(state.page == .advanced, "Explicit settings recovery can change the destination")
-    windows.hide(.formula, .result)
     windows.closeAll()
     check(WorkspaceWindows.Role.allCases.allSatisfy { windows.existing($0) == nil }, "Shutdown releases all windows")
-    let closedPopover = NSPopover()
-    weak var releasedController: NSViewController?
-    autoreleasepool {
-        let controller = NSViewController(); controller.view = NSView()
-        closedPopover.contentViewController = controller; releasedController = controller
+    let workspace = windows.resolve(.workspace) { NSWindow() }
+    let navigation = BakerWorkspaceNavigation()
+    for route in BakerWorkspaceRoute.allCases {
+        navigation.open(route, in: workspace)
+        check(navigation.route == route, "The workspace can navigate to \(route.rawValue)")
+        check(windows.existing(.workspace) === workspace, "Changing routes reuses the workspace window")
     }
-    check(releasedController != nil, "Closed popover initially retains its hosted controller")
-    WorkspaceWindows.releaseClosedPopoverContent(closedPopover)
-    check(closedPopover.contentViewController == nil && releasedController == nil, "Closed transient content is released")
-    let visiblePopover = VisiblePopoverFixture(), visibleController = NSViewController()
-    visibleController.view = NSView(); visiblePopover.contentViewController = visibleController
-    WorkspaceWindows.releaseClosedPopoverContent(visiblePopover)
-    check(visiblePopover.contentViewController === visibleController, "A visible popover keeps its controller")
+    workspace.close()
+    check(navigation.route == .history, "Closing preserves the workspace route")
+    windows.closeAll()
     print("Window lifecycle:", checks, "checks passed")
 }
 Task { @MainActor in run(); exit(0) }

@@ -19,12 +19,16 @@ extension Workbench {
         if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: completion) }
         else { panel.begin(completionHandler: completion) }
     }
-    func changeStorageDirectory(_ proposed: URL) async {
-        guard !busy, !shuttingDown else { return }
-        guard canChangeStorage?() != false else { report(BakerError(message: "Close the capture editor before changing the save folder.", code: .invalidState)); return }
+    @discardableResult
+    func changeStorageDirectory(_ proposed: URL) async -> Bool {
+        guard !busy, !filesInbox.running, !shuttingDown else { return false }
+        guard canChangeStorage?() != false else { report(BakerError(message: "Close the capture editor before changing the save folder.", code: .invalidState)); return false }
         let directory = proposed.standardizedFileURL.resolvingSymlinksInPath()
-        guard directory != storageDirectory else { return }
-        guard directory.isFileURL else { report(BakerError(message: "Choose a folder on this Mac or in Finder.", code: .invalidInput)); return }
+        guard directory.isFileURL else { report(BakerError(message: "Choose a folder on this Mac or in Finder.", code: .invalidInput)); return false }
+        if directory == storageDirectory {
+            preferences[PreferenceKeys.storageDirectory] = directory.path
+            return true
+        }
         switchingStorage = true; busy = true
         defer { switchingStorage = false; busy = false }
         await flushFormulaHistory()
@@ -33,7 +37,7 @@ extension Workbench {
             try await store.prepareLocation()
             let records = try await store.reconcileHistory(), formulas = try await store.savedFormulas()
             let recorded = try await store.recordings()
-            guard !shuttingDown else { return }
+            guard !shuttingDown else { return false }
             library.use(store); storageDirectory = directory
             preferences[PreferenceKeys.storageDirectory] = directory.path
             clipboardFlow.invalidate()
@@ -42,7 +46,11 @@ extension Workbench {
             text = ""; latex = ""; unicode = ""; unicodeMessage = ""
             onStorageChanged?()
             status = "Save folder changed. Existing files remain in their previous folder."
-        } catch { report(error, fallback: .storageFailed, context: "The save folder was not changed:") }
+            return true
+        } catch {
+            report(error, fallback: .storageFailed, context: "The save folder was not changed:")
+            return false
+        }
     }
     func settingsPreset() -> SettingsPreset {
         SettingsPreset(copyImages: copyCapturedImages, copyText: copyRecognisedText, openTextEditor: showResults,

@@ -154,16 +154,16 @@ struct QuickStartView: View {
             detail("Copy Sample changes only your clipboard.")
         case .scrolling:
             detail("Select moving content only. Leave fixed headers and scrollbars outside.")
-            note("Scroll slowly yourself", "Scroll slowly, pause, then choose Finish. Cancel discards the capture.")
+            note("Scroll or use Auto Scroll", "Pause when needed, then choose Finish. Cancel discards the capture.")
             captureReminder
             Button("Try Scrolling Capture", action: actions.scrolling)
                 .buttonStyle(BakerButtonStyle(expands: true)).frame(width: 220).disabled(model.busy || !permission.allowed)
             Divider()
-            note("Area · All · Window", "Select a rectangle, capture a display or pick one window.")
-            note("Repeat Area", "Capture the same region again. Select again after display changes.")
+            note("Area · Display · Window", "Select a rectangle, capture a display or pick one window.")
+            note("Repeat Capture Area", "Capture the same region again. Select again after display changes.")
         case .recording:
-            detail("Choose Record…, select a region, then pick Video or GIF.")
-            note("Video", "Up to 3 minutes. Optional app audio, without microphone recording.")
+            detail("Choose Record Screen…, select a region, then pick Video or GIF.")
+            note("Video", "Up to 3 minutes. Optional system audio.")
             note("GIF", "Silent animation, up to 30 seconds. Show cursor is optional.")
             note("You choose when to start", "Press Record to begin. Press the square Stop button to save.")
             captureReminder
@@ -171,9 +171,9 @@ struct QuickStartView: View {
                 .buttonStyle(BakerButtonStyle(expands: true)).frame(width: 220).disabled(model.busy || !permission.allowed)
             detail("Setup selects a region. It does not start recording.")
         case .everyday:
-            note("Edit a capture", "Click a thumbnail for annotation, background removal or tracing. Undo before Done. Done replaces the file.")
+            note("Edit a capture", "Double-click a thumbnail for annotation, background removal or tracing. Undo before Done. Done replaces the file.")
             note("Capture History", "Browse images, formulas, videos and GIFs. SVG files open as previews.")
-            note("Text · Open Files", "Text copies words. Open Files recognises images and converts PDFs.")
+            note("Open Workspace", "Convert PDFs under Files and review recognised equations under Formula.")
             note("Offline PDF conversion", "Download the Offline Model in Advanced for PDF conversion only.")
             HStack(spacing: 8) {
                 Button("History", action: actions.history).disabled(model.busy)

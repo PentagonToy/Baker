@@ -8,7 +8,8 @@
 | Storage | Save location, history retention, caches and presets |
 | Shortcuts | Capture and recording shortcuts |
 | Menu | Menu group order, command order and visibility |
-| Advanced | Local usage, optional OCR plugin, offline PDF model and developer runtime overrides |
+| Extensions | OCR plugin, starter project, provider priorities and local usage |
+| Advanced | Offline PDF model and developer runtime overrides |
 
 See [appearance and colours](appearance.md) for the banner-derived palette. Settings remembers its selected page and window position during the session. Closing it leaves Baker running in the menu bar. See [storage and history](storage.md) for retention and presets.
 
@@ -20,7 +21,7 @@ Apple Vision handles supported selections. Finnish, Persian or another language 
 
 ## Menu layout
 
-Drag the three-line handles in **Settings → Menu** to reorder groups or commands. Commands stay within their group; untick one to hide it. Handles also offer accessible move actions and a right-click menu.
+Drag the three-line handles in **Settings → Menu** to reorder groups or commands. Commands stay within their group. When you reorder commands in a group, they appear at the top level together. Untick a command to hide it. Stop and Cancel remain at the top while an operation is active. Handles also offer accessible move actions and a right-click menu.
 
 **Apply** saves the layout for the next menu opening. **Revert** discards pending changes. **Restore Defaults** prepares the original layout; choose Apply to save it. A restart is unnecessary.
 
@@ -52,4 +53,4 @@ Automatic checks are off initially. When enabled, Baker checks GitHub at most on
 
 ## OCR plugin
 
-Add one ZIP in Advanced, then choose Baker or Plugin first separately for Formula OCR, PDF → Markdown and PDF → LaTeX. Baker is the local fallback. Use **Configure…** for a plugin that supplies its own setup, or save an optional API key in Keychain. **Manage Plugin** holds maintenance actions. See [OCR plugins](plugins.md) for connection tests, usage and removal.
+Add one ZIP in Settings → Extensions, then choose Baker or Plugin first separately for Formula OCR, PDF → Markdown and PDF → LaTeX. Baker is the local fallback. Use **Configure…** for a plugin that supplies its own setup, or save an optional API key in Keychain. **Manage Plugin** holds maintenance actions. See [OCR plugins](plugins.md) for connection tests, usage and removal.
