@@ -2,14 +2,13 @@
 
 ## Unreleased
 
-- Check for updates from the Baker menu or its menu bar icon. Direct installs can apply signed updates from inside Baker.
+## 0.1.6 — 2026-12-16
 
-- Open Files, Formula, Text Result, Last Export, and Capture History in one workspace.
-- Filter and search capture history, select matching items, and move them to Trash together. The filter, search field, and cards stay aligned in compact windows.
+- Open Files, Formula, Text Result, Last Export, and Capture History in one workspace. Filter, select, and move multiple captures to Trash together.
+- Auto Scroll stays with the selected window, retries when wheel input has no effect, and gives moving content time to align before pausing. New capture previews appear on the captured display first.
 - See PDF progress on the active file. Stopping a batch keeps unstarted files queued, and failed or cancelled files can be queued again.
-- Choose a Scan window, review pages, and save a PDF with clearer controls. Reveal PDF exports in Finder.
-- Find OCR plugins under **Settings → Extensions**. Use the CLI to open workspace views, queue files, and create a plugin starter.
-- New capture previews appear on the captured display first, then follow the pointer between monitors.
+- Review Scan pages and reveal PDF exports in Finder. Manage OCR plugins in **Settings → Extensions**.
+- Check for updates from Baker's menu or menu bar icon. Direct installs can apply signed updates in the app.
 
 ## 0.1.5 — 2026-11-28
 
