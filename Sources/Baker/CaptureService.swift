@@ -62,6 +62,17 @@ struct CaptureRegion {
     let screen: NSScreen
     /// Display-local coordinates in points, with a top-left origin.
     let rect: CGRect
+
+    @MainActor var globalRect: CGRect {
+        let top = NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY
+        return rect.offsetBy(dx: screen.frame.minX, dy: top - screen.frame.maxY)
+    }
+}
+
+struct ScrollCaptureWindow {
+    let application: NSRunningApplication
+    let frame: CGRect
+    let number: Int
 }
 
 @MainActor
@@ -81,16 +92,18 @@ final class CaptureService {
         return CaptureRegion(screen: screen, rect: CGRect(origin: .zero, size: screen.frame.size))
     }
 
-    static func application(in region: CaptureRegion) -> NSRunningApplication? {
-        let top = NSScreen.screens.first?.frame.maxY ?? region.screen.frame.maxY
-        let point = CGPoint(x: region.screen.frame.minX + region.rect.midX, y: top - region.screen.frame.maxY + region.rect.midY)
+    static func scrollWindow(in region: CaptureRegion) -> ScrollCaptureWindow? {
+        let point = CGPoint(x: region.globalRect.midX, y: region.globalRect.midY)
         guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
         for window in windows {
             guard window[kCGWindowLayer as String] as? Int == 0,
-                  let pid = window[kCGWindowOwnerPID as String] as? Int32, pid != ProcessInfo.processInfo.processIdentifier,
+                  (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
                   let bounds = window[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary), frame.contains(point) else { continue }
-            return NSRunningApplication(processIdentifier: pid)
+            guard let pid = window[kCGWindowOwnerPID as String] as? Int32, pid != ProcessInfo.processInfo.processIdentifier,
+                  let application = NSRunningApplication(processIdentifier: pid),
+                  let number = window[kCGWindowNumber as String] as? Int else { return nil }
+            return ScrollCaptureWindow(application: application, frame: frame, number: number)
         }
         return nil
     }

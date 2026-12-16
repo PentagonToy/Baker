@@ -47,7 +47,7 @@ Change the choice in **General → Startup**. If macOS requires approval, use **
 
 ## Updates
 
-Use **General → Updates → Check for Updates…** to check stable Baker releases. A newer release offers notes, **Download DMG** and **Later**. Open the downloaded disk image and replace Baker in Applications when ready; Baker never installs an update automatically.
+Choose **Check for Updates…** from the Baker menu, the menu bar icon, or **Settings → General → Updates**. On a direct installation with a signed update feed, Baker shows the release notes and offers **Install Update**. The optional daily check looks for new versions. Choose **Install Update** to download and install one. Homebrew installations continue to use `brew upgrade --cask baker`.
 
 Automatic checks are off initially. When enabled, Baker checks GitHub at most once a day while running and shows an available version in Settings and the menu. Background checks show no pop-up and failures stay quiet. Manual checks work regardless of this option. Offline capture and OCR remain available; update preferences stay on this Mac and are excluded from presets.
 

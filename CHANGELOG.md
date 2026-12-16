@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check for updates from the Baker menu or its menu bar icon. Direct installs can apply signed updates from inside Baker.
+
 - Open Files, Formula, Text Result, Last Export, and Capture History in one workspace.
 - Filter and search capture history, select matching items, and move them to Trash together. The filter, search field, and cards stay aligned in compact windows.
 - See PDF progress on the active file. Stopping a batch keeps unstarted files queued, and failed or cancelled files can be queued again.

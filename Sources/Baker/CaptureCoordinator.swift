@@ -33,7 +33,6 @@ final class CaptureCoordinator {
         guard task == nil, self.scrolling == nil, recording == nil else {
             complete(.failure(BakerError(message: "A screen capture is already running.", code: .invalidState))); return
         }
-        let previousApp = NSWorkspace.shared.frontmostApplication
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
             complete(.failure(BakerError(message: "Allow Baker in Screen & System Audio Recording before selecting a region.", code: .permissionDenied))); return
         }
@@ -51,11 +50,12 @@ final class CaptureCoordinator {
             do {
                 try Task.checkCancellation()
                 if scroll {
+                    let window = CaptureService.scrollWindow(in: selected)
                     let session = ScrollCaptureSession(); scrolling = session
                     session.prepareControls(region: selected)
                     let prepared = try await service.prepare(selected, hideDesktopIcons: hideDesktopIcons)
                     try Task.checkCancellation()
-                    session.start(capture: prepared, region: selected, targetApplication: CaptureService.application(in: selected) ?? previousApp) { [weak self, weak session] result in
+                    session.start(capture: prepared, region: selected, targetWindow: window) { [weak self, weak session] result in
                         if let session { self?.lastScrollState = session.resourceState }
                         self?.scrolling = nil
                         complete(result.map { image in image.map { CapturedFrame(image: $0, region: selected) } })

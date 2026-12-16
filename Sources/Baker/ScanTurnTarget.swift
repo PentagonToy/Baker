@@ -33,12 +33,15 @@ enum ScrollInputEvent {
     let point: CGPoint?
     private let button: AXUIElement?
     private let keyCode: CGKeyCode
-    init(application: NSRunningApplication, region: CaptureRegion, point: CGPoint?, expectedWindow: CGRect?, expectedTitle: String?, keyCode: CGKeyCode = 124) throws {
+    init(application: NSRunningApplication, region: CaptureRegion, point: CGPoint?, expectedWindow: CGRect?, expectedTitle: String?, keyCode: CGKeyCode = 124, expectedWindowNumber: Int? = nil) throws {
         guard AXIsProcessTrusted() else { throw BakerError(message: "Allow Baker to control the reader in System Settings.", code: .permissionDenied) }
         self.application = application; self.point = point; self.keyCode = keyCode
         element = try Self.focused(application.processIdentifier)
         origin = try Self.point(element); size = try Self.size(element)
         windowNumber = Self.windowNumber(pid: application.processIdentifier, frame: CGRect(origin: origin, size: size))
+        if let expectedWindowNumber, windowNumber != expectedWindowNumber {
+            throw BakerError(message: "Focus the original capture window to use Auto Scroll.", code: .invalidState)
+        }
         if let expectedWindow {
             var title: CFTypeRef?
             AXUIElementCopyAttributeValue(element, kAXTitleAttribute as CFString, &title)
@@ -51,9 +54,7 @@ enum ScrollInputEvent {
         if let point, !CGRect(origin: origin, size: size).contains(point) {
             throw BakerError(message: "Choose a next-page button inside the reader window.", code: .invalidInput)
         }
-        let top = NSScreen.screens.first?.frame.maxY ?? region.screen.frame.maxY
-        let centre = CGPoint(x: region.screen.frame.minX + region.rect.midX,
-            y: top - region.screen.frame.maxY + region.rect.midY)
+        let centre = CGPoint(x: region.globalRect.midX, y: region.globalRect.midY)
         guard CGRect(origin: origin, size: size).contains(centre) else { throw BakerError(message: "Focus the reader containing the scan area before auto turn.", code: .invalidState) }
         if let point { button = Self.pressable(at: point, application: application.processIdentifier, window: element) }
         else { button = nil }
@@ -90,18 +91,48 @@ enum ScrollInputEvent {
               let up = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: false) else { throw BakerError(message: "Could not turn the page.", code: .operationFailed) }
         down.flags = []; up.flags = []; down.postToPid(application.processIdentifier); up.postToPid(application.processIdentifier)
     }
-    func scroll(pixels: Int32, at point: CGPoint) throws {
+    func scroll(pixels: Int32, at point: CGPoint, preferAccessibility: Bool) throws -> Bool {
         try validate()
+        let bounds = CGRect(origin: origin, size: size)
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == application.processIdentifier,
-              CGRect(origin: origin, size: size).contains(point) else {
+              bounds.contains(point) else {
             throw BakerError(message: "Auto Scroll paused. Return to the selected window to continue.", code: .invalidState)
         }
-        guard let windowNumber, let event = ScrollInputEvent.make(pixels: pixels, point: point, windowNumber: windowNumber,
-            bounds: CGRect(origin: origin, size: size)) else {
+        let eventPostingAllowed = CGPreflightPostEventAccess()
+        if (preferAccessibility || !eventPostingAllowed), incrementScrollBar(at: point) { return true }
+        guard eventPostingAllowed else {
+            throw BakerError(message: "Allow Baker to send input in System Settings, or scroll manually.", code: .permissionDenied)
+        }
+        guard let windowNumber, let event = ScrollInputEvent.make(pixels: pixels, point: point,
+            windowNumber: windowNumber, bounds: bounds) else {
             throw BakerError(message: "Could not scroll the selected window.", code: .operationFailed)
         }
         event.postToPid(application.processIdentifier)
+        return false
     }
+
+    private func incrementScrollBar(at point: CGPoint) -> Bool {
+        func attribute(_ element: AXUIElement, _ name: String) -> AXUIElement? {
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success,
+                  let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+            return (value as! AXUIElement)
+        }
+
+        let app = AXUIElementCreateApplication(application.processIdentifier)
+        var hit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit) == .success,
+              let hit, let owner = attribute(hit, kAXWindowAttribute), CFEqual(owner, element) else { return false }
+        var ancestor: AXUIElement? = hit
+        for _ in 0..<12 {
+            guard let current = ancestor, !CFEqual(current, element) else { break }
+            if let bar = attribute(current, kAXVerticalScrollBarAttribute),
+               AXUIElementPerformAction(bar, kAXIncrementAction as CFString) == .success { return true }
+            ancestor = attribute(current, kAXParentAttribute)
+        }
+        return false
+    }
+
     private static func windowNumber(pid: pid_t, frame: CGRect) -> Int? {
         guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
         for window in windows {

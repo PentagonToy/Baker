@@ -6,6 +6,14 @@ app_version="$(<"$source_dir/VERSION")"
 if [[ ! "$app_version" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]]; then
     print -u2 "VERSION must contain a semantic version such as 0.0.1"; exit 1
 fi
+# Existing bundles use build 1. Keep Sparkle's build number increasing.
+major_version="${app_version%%.*}"
+build_version="$(( major_version + 1 )).${app_version#*.}"
+sparkle_public_key="${BAKER_SPARKLE_PUBLIC_KEY:-}"
+if [[ -n "$sparkle_public_key" && ! "$sparkle_public_key" =~ '^[A-Za-z0-9+/]{43}=$' ]]; then
+    print -u2 'Supply a base64 Sparkle public key.'
+    exit 1
+fi
 output_root="${BAKER_BUILD_DIRECTORY:-/Volumes/PentagonToy/Workspace/Agents/Repository/baker/local-build}"
 build_system="${BAKER_BUILD_SYSTEM:-swiftbuild}"
 build_configuration="${BAKER_BUILD_CONFIGURATION:-release}"
@@ -20,6 +28,15 @@ binary_dir="$(swift build --build-system "$build_system" --scratch-path "$output
 app="$output_root/Baker.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary_dir/Baker" "$app/Contents/MacOS/Baker"
+sparkle="$output_root/swift-build/artifacts/sparkle/Sparkle"
+framework="$app/Contents/Frameworks/Sparkle.framework"
+mkdir -p "$app/Contents/Frameworks"
+rm -rf -- "$framework"
+ditto "$sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$framework"
+executable="$app/Contents/MacOS/Baker"
+if ! otool -l "$executable" | awk '/path @executable_path\/\.\.\/Frameworks \(offset/ { found = 1 } END { exit !found }'; then
+    install_name_tool -add_rpath '@executable_path/../Frameworks' "$executable"
+fi
 # Keep the worker in standard application resources. SwiftPM's native build
 # engine emits a flat .bundle that cannot be signed as a nested macOS bundle.
 old_resource="$app/Contents/MacOS/Baker_Baker.bundle"
@@ -86,6 +103,7 @@ cp "$source_dir/tools/bundled_cli" "$app/Contents/Resources/CLI/baker"
 chmod +x "$app/Contents/Resources/CLI/baker"
 mkdir -p "$app/Contents/Resources/Legal"
 cp "$source_dir/LICENSE" "$app/Contents/Resources/Legal/LICENSE"
+cp "$sparkle/LICENSE" "$app/Contents/Resources/Legal/Sparkle.txt"
 cp "$source_dir/docs/legal/third-party.md" "$app/Contents/Resources/Legal/THIRD-PARTY.md"
 
 cat > "$app/Contents/Info.plist" <<PLIST
@@ -98,12 +116,22 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleExecutable</key><string>Baker</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$app_version</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleVersion</key><string>$build_version</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
+if [[ -n "$sparkle_public_key" ]]; then
+    plist="$app/Contents/Info.plist"
+    plutil -insert SUFeedURL -string 'https://github.com/PentagonToy/Baker/releases/latest/download/appcast.xml' "$plist"
+    plutil -insert SUPublicEDKey -string "$sparkle_public_key" "$plist"
+    plutil -insert SUEnableAutomaticChecks -bool NO "$plist"
+    plutil -insert SUAllowsAutomaticUpdates -bool NO "$plist"
+    plutil -insert SUVerifyUpdateBeforeExtraction -bool YES "$plist"
+    plutil -insert SURequireSignedFeed -bool YES "$plist"
+    plutil -insert SURequireFeedBundleIdentifier -bool YES "$plist"
+fi
 if [[ -f "$app/Contents/Resources/Runtime/manifest.json" ]]; then
     minimum_os="$(plutil -extract minimum_macos raw -o - "$app/Contents/Resources/Runtime/manifest.json")"
     /usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion $minimum_os" "$app/Contents/Info.plist"
@@ -127,11 +155,20 @@ if [[ -z "$signing_identity" && -f "$local_identity" ]]; then
 fi
 signing_identity="${signing_identity:--}"
 signing_mode="${BAKER_SIGN_MODE:-local}"
+sign_options=()
+if [[ "$signing_mode" == developer-id ]]; then
+    [[ "$signing_identity" != - ]] || { print -u2 'Developer ID signing requires BAKER_SIGN_IDENTITY'; exit 1; }
+    sign_options=(--options runtime --timestamp)
+fi
+sparkle_version="$framework/Versions/Current"
+for item in "$sparkle_version/Autoupdate" "$sparkle_version/Updater.app" "$sparkle_version"/XPCServices/*.xpc "$sparkle_version"; do
+    codesign --force "${sign_options[@]}" --sign "$signing_identity" "$item"
+done
 if [[ "$signing_mode" == developer-id ]]; then
     # Distribution code must use Developer ID, hardened runtime and a secure timestamp.
     [[ "$signing_identity" != - ]] || { print -u2 'Developer ID signing requires BAKER_SIGN_IDENTITY'; exit 1; }
     while IFS= read -r -d '' native_file; do
-        [[ "$native_file" == "$app/Contents/MacOS/Baker" ]] && continue
+        [[ "$native_file" == "$executable" || "$native_file" == "$framework/"* ]] && continue
         if file -b "$native_file" | grep -q 'Mach-O'; then
             codesign --force --options runtime --timestamp --sign "$signing_identity" "$native_file"
         fi

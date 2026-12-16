@@ -6,18 +6,47 @@ import SwiftUI
 import VideoToolbox
 
 struct ScrollAdvanceProgress {
-    enum Decision { case advance, finished, paused }
+    enum Decision { case advance, retry, finished, paused }
     private var previousHeight = 0
     private var unchanged = 0
     private var advanced = false
+
     func isReady(height: Int, settled: Bool, overdue: TimeInterval) -> Bool {
-        settled || height > previousHeight || overdue >= 0.6
+        // An idle stream can still be waiting for a delayed scroll animation to start.
+        height > previousHeight || (settled && overdue >= 0.35) || overdue >= 0.6
     }
-    mutating func observe(height: Int, rejected: Bool) -> Decision {
-        if height > previousHeight { advanced = advanced || previousHeight > 0; unchanged = 0; previousHeight = height }
-        else { unchanged += 1 }
-        if rejected { return .paused }
-        return unchanged >= 3 ? (advanced ? .finished : .paused) : .advance
+
+    mutating func observe(height: Int) -> Decision {
+        if height > previousHeight {
+            advanced = advanced || previousHeight > 0
+            unchanged = 0
+            previousHeight = height
+        } else {
+            unchanged += 1
+        }
+        if unchanged >= 3 { return advanced ? .finished : .paused }
+        if unchanged == 2 && !advanced { return .retry }
+        return .advance
+    }
+}
+
+struct ScrollFrameAlignment {
+    private(set) var issue: String?
+    private var firstRejectedAt: TimeInterval?
+    mutating func observe(_ outcome: StitchOutcome, at time: TimeInterval) {
+        switch outcome {
+        case .rejected(let reason):
+            if firstRejectedAt == nil { firstRejectedAt = time }
+            issue = reason
+        case .started, .appended, .unchanged:
+            firstRejectedAt = nil
+            issue = nil
+        case .limitReached: break
+        }
+    }
+
+    func needsRecovery(at time: TimeInterval) -> Bool {
+        firstRejectedAt.map { time - $0 >= 0.55 } ?? false
     }
 }
 
@@ -112,12 +141,13 @@ final class ScrollCaptureSession: ObservableObject {
     @Published private(set) var elapsed = 0
     @Published private(set) var autoScrolling = false
     private var autoTarget: ScanTurnTarget?
-    private var targetApplication: NSRunningApplication?
+    private var targetWindow: ScrollCaptureWindow?
     private var region: CaptureRegion?
     private var autoProgress = ScrollAdvanceProgress()
     private var nextAutoScrollAt: TimeInterval = 0
-    private var autoRejected = false
-    private var alignmentIssue: String?
+    private var autoUsesAccessibility = false
+    private var alignment = ScrollFrameAlignment()
+    private var accessibilityScrolls = 0
     private var scrollEventsPosted = 0
     private var autoRequests = 0
     private var lastAutoIssue: String?
@@ -139,25 +169,25 @@ final class ScrollCaptureSession: ObservableObject {
         result["autoRequests"] = autoRequests
         if let lastAutoIssue { result["lastAutoIssue"] = lastAutoIssue }
         result.merge(Self.permissions) { _, value in value }
-        if let alignmentIssue { result["alignmentIssue"] = alignmentIssue }
+        result["accessibilityScrolls"] = accessibilityScrolls
+        if let issue = alignment.issue { result["alignmentIssue"] = issue }
         if let region { result["pointerInside"] = RecordingPlacement.selection(region.rect, on: region.screen.frame).contains(NSEvent.mouseLocation) }
-        if let application = targetApplication {
+        if let application = targetWindow?.application {
             result["targetPID"] = application.processIdentifier
             result["targetIsFrontmost"] = NSWorkspace.shared.frontmostApplication?.processIdentifier == application.processIdentifier
         }
         return result
     }
 
-    func start(capture: PreparedCapture, region: CaptureRegion, targetApplication: NSRunningApplication? = nil,
+    func start(capture: PreparedCapture, region: CaptureRegion, targetWindow: ScrollCaptureWindow? = nil,
                completion: @escaping (Result<CGImage?, Error>) -> Void) {
         guard state == .idle else {
             completion(.failure(BakerError(message: "This scrolling session has already been used.", code: .invalidState))); return
         }
         state = .preparing; self.completion = completion
-        self.targetApplication = targetApplication; self.region = region
+        self.targetWindow = targetWindow; self.region = region
         if panel == nil { prepareControls(region: region) }
         width = capture.configuration.width
-        targetApplication?.activate()
         let frames = ScrollStreamFrames()
         let assembler = ScrollAssembler()
         task = Task { [self] in
@@ -193,6 +223,7 @@ final class ScrollCaptureSession: ObservableObject {
                         let (outcome, count, height, thumbnail) = update
                         if self.count != count { self.count = count }
                         if self.height != height { self.height = height }
+                        alignment.observe(outcome, at: ProcessInfo.processInfo.systemUptime)
                         switch outcome {
                         case .started:
                             if let thumbnail { preview = NSImage(cgImage: thumbnail, size: .zero) }
@@ -200,21 +231,36 @@ final class ScrollCaptureSession: ObservableObject {
                             caption = "Scroll to capture"
                         case .appended:
                             if let thumbnail { preview = NSImage(cgImage: thumbnail, size: .zero) }
-                            message = "Scroll down, then choose Done."
-                            caption = autoScrolling ? "Auto Scroll" : "Capturing"; autoRejected = false; alignmentIssue = nil
-                        case .unchanged: break
-                        case .rejected(let reason): message = reason; alignmentIssue = reason; caption = "Alignment lost"; if autoScrolling { autoRejected = true }
+                            if state == .capturing {
+                                if autoScrolling {
+                                    if autoTarget != nil { caption = "Auto Scroll" }
+                                } else {
+                                    message = "Scroll down, then choose Done."
+                                    caption = "Capturing"
+                                }
+                            }
+                        case .unchanged:
+                            if caption == "Alignment lost" {
+                                caption = autoScrolling ? "Auto Scroll" : "Capturing"
+                                message = "Scroll down, then choose Done."
+                            }
+                        case .rejected: break
                         case .limitReached:
                             message = "Image limit reached. Saving the captured portion…"
                             reachedLimit = true
                         }
                     }
                     if reachedLimit { break }
-                    advanceAutomatically(now: now, settled: frames.settled)
+                    let sampledAt = ProcessInfo.processInfo.systemUptime
+                    if state == .capturing, !autoScrolling, alignment.needsRecovery(at: sampledAt), let issue = alignment.issue {
+                        if caption != "Alignment lost" { caption = "Alignment lost" }
+                        if message != issue { message = issue }
+                    }
+                    advanceAutomatically(now: sampledAt, settled: frames.settled)
                     if let requested = finishRequestedAt, frames.settled || now - requested >= 0.8 { break }
                     if count == 0 && now - started > 5 { throw BakerError(message: "No screen frame arrived. Check Screen Recording permission and try again.", code: .captureFailed) }
                     // Spend the frame budget on matching instead of adding another fixed delay.
-                    let interval = autoScrolling || frames.settled ? 1.0 / 30 : 1.0 / 60
+                    let interval = frames.settled ? 1.0 / 30 : 1.0 / 60
                     let remaining = interval - (ProcessInfo.processInfo.systemUptime - now)
                     if remaining > 0 { try await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000)) }
                     else { await Task.yield() }
@@ -262,7 +308,11 @@ final class ScrollCaptureSession: ObservableObject {
             autoSetupTask?.cancel(); autoSetupTask = nil
             autoScrolling = false; autoTarget = nil; caption = "Paused"; message = "Auto Scroll paused. Scroll manually or resume."; return
         }
-        guard let application = targetApplication, let region else { message = "Focus the window to scroll, then start a new capture."; return }
+        guard let window = targetWindow, let region else {
+            caption = "Scroll manually"; message = "Select a region inside a scrollable window to use Auto Scroll."
+            return
+        }
+        let application = window.application
         let attempt = autoRequests
         autoScrolling = true; lastAutoIssue = nil; caption = "Starting…"
         autoSetupTask = Task { [weak self] in
@@ -273,15 +323,16 @@ final class ScrollCaptureSession: ObservableObject {
                 guard state == .capturing, autoScrolling, autoRequests == attempt else { return }
                 // Clicking the floating controls can take focus from the reader.
                 application.activate()
-                for _ in 0..<15 {
+                for _ in 0..<30 {
                     try Task.checkCancellation()
                     if NSWorkspace.shared.frontmostApplication?.processIdentifier == application.processIdentifier { break }
                     try await Task.sleep(nanoseconds: 20_000_000)
                 }
                 try Task.checkCancellation()
                 guard state == .capturing, autoScrolling, autoRequests == attempt else { return }
-                autoTarget = try ScanTurnTarget(application: application, region: region, point: nil, expectedWindow: nil, expectedTitle: nil)
-                autoProgress = ScrollAdvanceProgress(); autoRejected = false
+                autoTarget = try ScanTurnTarget(application: application, region: region, point: nil,
+                    expectedWindow: window.frame, expectedTitle: nil, expectedWindowNumber: window.number)
+                autoProgress = ScrollAdvanceProgress(); autoUsesAccessibility = false
                 let now = ProcessInfo.processInfo.systemUptime
                 nextAutoScrollAt = now
                 caption = "Auto Scroll"; message = "Scrolling automatically…"
@@ -295,26 +346,42 @@ final class ScrollCaptureSession: ObservableObject {
     }
 
     private func advanceAutomatically(now: TimeInterval, settled: Bool) {
-        guard autoScrolling, state == .capturing, let target = autoTarget, let region,
-              now >= nextAutoScrollAt,
+        guard autoScrolling, state == .capturing, let target = autoTarget, let region else { return }
+        if let issue = alignment.issue {
+            if alignment.needsRecovery(at: now) { pauseAutoScroll(issue, caption: "Alignment lost") }
+            return
+        }
+        guard now >= nextAutoScrollAt,
               autoProgress.isReady(height: height, settled: settled, overdue: now - nextAutoScrollAt) else { return }
-        switch autoProgress.observe(height: height, rejected: autoRejected) {
+
+        let decision = autoProgress.observe(height: height)
+        switch decision {
         case .finished: finish(); return
         case .paused:
-            autoScrolling = false; autoTarget = nil
-            caption = "Paused"; message = "No scrolling detected or alignment was lost. Scroll manually or choose a different region."
-            lastAutoIssue = message; return
-        case .advance: break
+            pauseAutoScroll("The selected area did not move. Scroll manually or select the scrollable content.")
+            return
+        case .advance, .retry: break
         }
+
         do {
-            let top = NSScreen.screens.first?.frame.maxY ?? region.screen.frame.maxY
-            let point = CGPoint(x: region.screen.frame.minX + region.rect.midX,
-                y: top - region.screen.frame.maxY + region.rect.midY)
-            try target.scroll(pixels: Int32(min(80, region.rect.height / 8)), at: point)
-            scrollEventsPosted += 1
-            nextAutoScrollAt = now + 0.15
-            caption = "Auto Scroll"; message = "Scrolling automatically. Choose Pause to scroll manually."
-        } catch { autoScrolling = false; autoTarget = nil; caption = "Paused"; lastAutoIssue = error.localizedDescription; message = error.localizedDescription }
+            let rect = region.globalRect
+            let point = CGPoint(x: rect.midX, y: rect.midY)
+            autoUsesAccessibility = try target.scroll(pixels: Int32(min(80, rect.height / 8)), at: point,
+                preferAccessibility: autoUsesAccessibility || decision == .retry)
+            if autoUsesAccessibility { accessibilityScrolls += 1 }
+            else { scrollEventsPosted += 1 }
+            nextAutoScrollAt = ProcessInfo.processInfo.systemUptime + 0.15
+            if caption != "Auto Scroll" { caption = "Auto Scroll" }
+            message = "Scrolling automatically. Choose Pause to scroll manually."
+        } catch { pauseAutoScroll(error.localizedDescription) }
+    }
+
+    private func pauseAutoScroll(_ reason: String, caption: String = "Paused") {
+        autoScrolling = false
+        autoTarget = nil
+        self.caption = caption
+        lastAutoIssue = reason
+        message = reason
     }
 
     private func complete(_ result: Result<CGImage?, Error>, state: State) {
@@ -326,7 +393,7 @@ final class ScrollCaptureSession: ObservableObject {
         preview = nil
         let callback = completion; completion = nil; task = nil
         callback?(result)
-        autoTarget = nil; targetApplication = nil; region = nil
+        autoTarget = nil; targetWindow = nil; region = nil
     }
 
     private func closeControls() {

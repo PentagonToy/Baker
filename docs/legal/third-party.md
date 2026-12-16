@@ -11,6 +11,7 @@ Baker includes unchanged resources with their upstream notices. Baker’s own so
 | KaTeX mhchem extension | MIT adaptation with retained Apache-2.0 upstream notices | Original attribution and Apache-2.0 licence |
 | VTracer 0.6.15 | MIT | Original licence, pinned wheel, source archive and hashes |
 | Potrace 1.16 command-line tool and private library | GPL-2.0-or-later | Original COPYING, exact source archive, Homebrew build recipe and provenance |
+| [Sparkle](https://sparkle-project.org/) 2.11.0 | MIT with additional upstream notices | Sparkle.txt in the app’s Legal folder |
 | `tessdata_fast` language models | Apache 2.0 | Upstream licence, source revision and file hashes |
 
 The offline formula renderer comes from [KaTeX](https://github.com/KaTeX/KaTeX/tree/v0.19.0), including its mhchem extension. Its notices and pinned file inventory ship under `Contents/Resources/FormulaPreview`; the source copy is `Sources/Baker/Resources/FormulaPreview`. Baker does not load these resources from a CDN.

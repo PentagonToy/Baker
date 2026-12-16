@@ -199,6 +199,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             entry.target = target; entry.keyEquivalentModifierMask = modifiers; menu.addItem(entry)
         }
         let application = submenu("Baker")
+        command(application, "Check for Updates…", #selector(checkForUpdates), "", target: self)
         command(application, "Quick Start…", #selector(showQuickStart), "", target: self)
         command(application, "Settings…", #selector(showSettings), ",", target: self)
         application.addItem(.separator())
@@ -218,6 +219,11 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         command(window, "Close", #selector(NSWindow.performClose(_:)), "w")
         command(window, "Minimise", #selector(NSWindow.performMiniaturize(_:)), "m")
         NSApp.mainMenu = main; NSApp.windowsMenu = window
+    }
+
+    @objc private func checkForUpdates() {
+        if !model.updates.canInstallInApp { openSettings(.general) }
+        model.updates.checkInteractively()
     }
 
     @objc private func showUpdateSettings() { openSettings(.general) }
@@ -295,6 +301,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         if let release = model.updates.available {
             menu.addItem(item("Baker \(release.version.description) Available…", #selector(showUpdateSettings), symbol: "arrow.down.circle"))
         }
+        menu.addItem(item("Check for Updates…", #selector(checkForUpdates), symbol: "arrow.clockwise"))
         menu.addItem(item("Quick Start…", #selector(showQuickStart), symbol: "sparkles"))
         menu.addItem(item("Settings…", #selector(showSettings), symbol: "gearshape", custom: "settings", key: ","))
         menu.addItem(item("Quit Baker", #selector(quit), symbol: "power", key: "q"))
