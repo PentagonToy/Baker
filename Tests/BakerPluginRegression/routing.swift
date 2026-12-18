@@ -1,9 +1,10 @@
 struct RecognitionRequest: Sendable { let url: URL; let formula: Bool }
 struct FormulaRecognition: Sendable { let latex: String; let confidence: Double?; var model = "unknown" }
 struct FormulaResult { var model = "unknown" }
-@MainActor final class FakePlugins {
+@MainActor final class OCRPlugins {
     struct Entry { let manifest: OCRPluginManifest }
     var entry: Entry?
+    var entries: [Entry] { entry.map { [$0] } ?? [] }
     var disabledJobs: Set<String> = []
     var cancelled = false, fail = false
     var message = "", calls = 0
@@ -32,14 +33,14 @@ struct FormulaResult { var model = "unknown" }
 @MainActor final class FakeUsage { var calls = 0; func record(pages: Int? = nil) { calls += 1 } }
 struct FakeSetup { var ready = true }
 @MainActor final class Workbench {
-    let plugins = FakePlugins(), recognitionFlow = FakeRecognition(), documentFlow = FakeDocument(), usage = FakeUsage()
+    let plugins = OCRPlugins(), recognitionFlow = FakeRecognition(), documentFlow = FakeDocument(), usage = FakeUsage()
     var formulaSetup = FakeSetup(), developerRuntimeOverrides = false, formulaResults: [UUID: FormulaResult] = [:]
     var preparedDocumentEngine: PDFDocumentEngine? = PDFDocumentEngine(python: URL(fileURLWithPath: "/unused"), worker: URL(fileURLWithPath: "/unused"), configuration: URL(fileURLWithPath: "/unused"))
 }
 @MainActor func routingChecks() async throws {
     let m = Workbench(), input = URL(fileURLWithPath: "/synthetic")
     let manifest = OCRPluginManifest(schema: 1, id: "example.test", name: "Example", version: "1", executable: "baker-python", arguments: [], operations: ["formula", "pdf"], timeoutSeconds: 1)
-    m.plugins.entry = FakePlugins.Entry(manifest: manifest)
+    m.plugins.entry = OCRPlugins.Entry(manifest: manifest)
     let request = RecognitionRequest(url: input, formula: true)
     let pluginFormula = try await m.recogniseInput(request)
     precondition(pluginFormula.latex == "plugin")
@@ -73,7 +74,21 @@ struct FakeSetup { var ready = true }
     do { _ = try await m.convertDocument(source: input, destination: input, format: .latex, options: options) { _ in }; fatalError("Wrong output provider used") }
     catch let error as BakerError { precondition(error.code == .modelNotReady) }
     precondition(m.plugins.calls == calls)
-    print("Plugin routing passed: success, fallback, cancellation and missing local model")
+    let forcedPlugin = try await m.convertDocument(source: input, destination: input, format: .latex, options: options, provider: .plugin) { _ in }
+    precondition(forcedPlugin.provider == manifest.label && m.plugins.calls == calls + 1)
+    precondition(m.plugins.selected(for: "pdf", format: .latex) == nil)
+    options.documentEngine = PDFDocumentEngine(python: input, worker: input, configuration: input)
+    let forcedLocal = try await m.convertDocument(source: input, destination: input, format: .markdown, options: options, provider: .local) { _ in }
+    precondition(forcedLocal.provider == "Baker · Local" && m.plugins.calls == calls + 1)
+    m.plugins.entry = nil
+    do {
+        _ = try await m.convertDocument(source: input, destination: input, format: .markdown, options: options, provider: .plugin) { _ in }
+        fatalError("Missing approved extension accepted")
+    } catch let error as BakerError {
+        precondition(error.code == .configurationInvalid)
+    }
+    precondition(m.documentFlow.calls == 2)
+    print("Plugin routing passed: saved and per-job preferences, provider receipts, fallback, cancellation, and missing providers")
 }
 Task { @MainActor in do { try await routingChecks(); exit(0) } catch { print(error); exit(1) } }
 dispatchMain()

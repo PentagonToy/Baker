@@ -230,7 +230,7 @@ final class FilesInbox: ObservableObject {
                             items[index].progress = DocumentProgress()
                             items[index].provider = (usePlugin ? currentPlugin?.manifest.label : nil) ?? "Baker · Local"
                             let report = try await model.convertDocument(source: source, destination: destination, format: format,
-                                                                         options: options, usePlugin: usePlugin) { [weak self] progress in
+                                                                         options: options, provider: usePlugin ? .auto : .local) { [weak self] progress in
                                 guard let self, self.items.indices.contains(index), self.items[index].phase == .processing else { return }
                                 self.items[index].progress?.update(progress)
                                 self.items[index].message = progress.message

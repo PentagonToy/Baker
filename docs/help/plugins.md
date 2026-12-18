@@ -66,7 +66,9 @@ A PDF request adds `output: {"directory":"/private/job/output","format":"markdow
 
 ## Agent access
 
-`baker plugins` lists approved plugin metadata without keys. `baker plugin-use --text example.ocr` selects an approved plugin for all supported jobs; add `--format formula`, `--format markdown` or `--format latex` to change one job. Use `--text local` to return a job, or all jobs when no format is supplied, to Baker. `baker plugins` reports each job’s effective priority; `selected: "mixed"` indicates different choices. `baker plugin-probe --text example.ocr` explicitly tests one. Adding code still requires the native ZIP approval prompt. Live `import` and `pdf` commands use the selected provider; the headless `formula` command remains local.
+Run `baker plugins` to see approved extensions, supported operations, and saved priorities. Run `baker plugin-probe` to test the approved extension. Use `baker plugin-use ID --format markdown` to change the saved priority for a job. Valid formats are `formula`, `markdown`, and `latex`. Use `local` as the ID to switch back to Baker, or omit the format to update all jobs.
+
+To try the approved extension on a single PDF, run `baker pdf input.pdf -o output.md --provider plugin`. The saved priority stays in place. The reply identifies the provider that completed the export. See the [CLI guide](cli.md) for local conversion and scripting.
 
 During `configure`, Baker supplies `BAKER_PLUGIN_SETUP_FILE`, a temporary descriptor path. To show an in-app setup window, atomically write `{ "url": "http://127.0.0.1:PORT/random-path" }` there after starting a foreground loopback server. Use an unprivileged port and a unique path, validate Host and Origin, and serve a restrictive content security policy. Baker accepts only that loopback origin, blocks remote web resources and uses an ephemeral web session. Closing the window cancels setup; the process must own its server and exit after completion. The descriptor must contain no credentials. Plugins that do not use this optional window can retain their existing setup flow.
 

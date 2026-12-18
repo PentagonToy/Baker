@@ -142,7 +142,7 @@ import Darwin
             guard r.format == nil || job != nil else { try fail("Choose formula, markdown or latex for --format.") }
             try m.plugins.select(r.text ?? "local", job: job)
         case "plugin-probe":
-            guard let entry = m.plugins.entries.first(where: { $0.id == r.text }) else { try fail("Add and approve this plugin in Settings → Extensions first.") }
+            guard let entry = m.plugins.entries.first(where: { r.text == nil || $0.id == r.text }) else { try fail("Add and approve this plugin in Settings → Extensions first.") }
             _ = try await m.plugins.run(entry, operation: "probe")
         case "capture":
             let mode = r.format ?? "area"
@@ -184,12 +184,31 @@ import Darwin
             guard let page = SettingsPage.allCases.first(where: { $0.rawValue.lowercased() == (r.text ?? "general").lowercased() }) else { try fail("Unknown settings page.") }; m.onSettingsNeeded?(page)
         case "pdf":
             let source = try input()
-            guard let output = r.output, output.hasPrefix("/"), let format = PDFExportFormat(rawValue: r.format ?? "markdown"), !FileManager.default.fileExists(atPath: output), m.canConvertDocument(format: format) else { try fail("Prepare the Offline Model in Advanced, and supply a new absolute --output path and markdown/latex format.") }
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: source.path, isDirectory: &isDirectory), !isDirectory.boolValue else {
+                try fail("Provide an existing PDF file.")
+            }
+            guard let output = r.output, output.hasPrefix("/"), !output.contains("\0"), !FileManager.default.fileExists(atPath: output) else {
+                try fail("Provide a new output file with --output.")
+            }
+            guard let format = PDFExportFormat(rawValue: r.format ?? "markdown") else {
+                try fail("Use --format markdown or latex.")
+            }
+            guard let provider = PDFProvider(rawValue: r.provider ?? "auto") else {
+                try fail("Use --provider auto, local, or plugin.")
+            }
             m.busy = true; m.isConvertingPDF = true
             defer { m.busy = false; m.isConvertingPDF = false }
-            var options = PDFConversionOptions(); options.documentEngine = m.preparedDocumentEngine; options.recognitionLanguages = m.selectedOCRLanguages
-            let report = try await m.convertDocument(source: source, destination: URL(fileURLWithPath: output), format: format, options: options) { m.documentProgress.update($0); m.status = $0.message }
-            return ["ok": true,"output": report.destination.path,"pages": report.totalPages,"warnings": report.warnings]
+            var options = PDFConversionOptions()
+            options.documentEngine = m.preparedDocumentEngine
+            options.recognitionLanguages = m.selectedOCRLanguages
+            let report = try await m.convertDocument(source: source, destination: URL(fileURLWithPath: output),
+                                                     format: format, options: options, provider: provider) {
+                m.documentProgress.update($0)
+                m.status = $0.message
+            }
+            return ["ok": true, "output": report.destination.path, "pages": report.totalPages,
+                    "warnings": report.warnings, "provider": report.provider ?? "Baker · Local"]
         default: try fail("Unknown operation. Run baker help.")
         }
         return ["ok": true,"accepted": true,"status": m.status]

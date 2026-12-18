@@ -1,6 +1,17 @@
 # Agent CLI
 
-Baker 0.0.4 and later include `/Applications/Baker.app/Contents/Resources/CLI/baker`. `tools/baker` calls the installed app. Run `baker help` for JSON command discovery. This interface uses the same macOS user as Baker and exposes fixed operations, not arbitrary shell execution. It never returns login credentials.
+Use `baker --help` to find a command and `baker COMMAND --help` to see its options. Start Baker for live commands. Version, Unicode, formula OCR, and extension development commands can run with the app closed.
+
+```sh
+baker pdf "My paper.pdf" -o "My paper.md"
+baker pdf "My paper.pdf" -o "My paper.tex" --format latex --provider plugin
+baker plugins --field priorities.markdown
+baker status --field files.queued
+```
+
+Input and output paths can be relative to the current directory. Use a new output path. Commands return compact JSON by default. Use `--field` with a key or dotted path for a single value. Strings are printed directly and other values remain JSON. With `--field`, failures go to standard error. Use `baker help` for JSON command discovery.
+
+The bundled launcher is `/Applications/Baker.app/Contents/Resources/CLI/baker`. The source checkout also supplies `tools/baker` to call the installed app.
 
 | Command | Result |
 | --- | --- |
@@ -31,12 +42,15 @@ Baker 0.0.4 and later include `/Applications/Baker.app/Contents/Resources/CLI/ba
 | `plugin-starter /absolute/new-folder` | Create the offline extension starter without launching the app |
 | `plugin-check /absolute/project` | Run the extension’s development probe and formula fixture with Baker’s Python |
 | `plugin-pack /absolute/project --output /absolute/plugin.zip` | Package the starter manifest and program without running the extension |
-| `plugin-install /absolute/plugin.zip` | Open the native approval prompt in Extensions |
-| `pdf /absolute/input.pdf --output /absolute/new.md --format markdown --timeout 7200` | Offline PDF export; LaTeX is also supported |
+| `plugins` | List approved extensions, supported operations, and saved priorities |
+| `plugin-probe` | Test the approved extension |
+| `plugin-use ID --format markdown` | Change the saved Markdown priority. Use `local` for Baker |
+| `plugin-install plugin.zip` | Open the native approval prompt in Extensions |
+| `pdf input.pdf -o new.md` | Convert one PDF to Markdown or LaTeX and report the provider that completed it |
 | `formula /absolute/image.png` | Headless recognition without clipboard or history changes |
 | `unicode --text '\mathbf{x}+1'` | Headless plain Unicode approximation |
 
-Start Baker before running live commands. For `queue-file`, choose `pdf`, `markdown` or `latex` for PDF sources. The choice applies to all waiting documents. Press **Convert Files** in the workspace to begin, or use `baker pdf` to run a single export from the CLI. Capture and recording commands acknowledge the request. Use `status` and `result` to check progress and retrieve the output. Screen Recording permission and interactive selection still apply. Start model downloads in the app.
+For `queue-file`, choose `pdf`, `markdown` or `latex` for PDF sources. The choice applies to all waiting documents. Press **Convert Files** in the workspace to begin, or use `baker pdf` to run a single export from the CLI. Capture and recording commands acknowledge the request. Use `status` and `result` to check progress and retrieve the output. Screen Recording permission and interactive selection still apply. Start model downloads in the app.
 
 Baker receives requests through an owner-only mailbox. Each reply must be a regular file owned by the current user, at most 8 MiB, and match the request ID. Invalid replies fail without returning their contents.
 
@@ -44,7 +58,7 @@ Baker receives requests through an owner-only mailbox. Each reply must be a regu
 
 `scrollCapture` reports the current or last scrolling session, control permissions, whether the pointer is inside the selection, automatic start requests, posted scroll events, accepted frames and the last automatic-input issue. Posted events do not prove that the source accepted them. The last state remains available after cancellation.
 
-For structured input, pipe a JSON object to `baker request`, for example `{"operation":"history","limit":5}`. The CLI supplies a fresh request identity and timestamp. Unhandled operations return `ok: false`. Nonzero exit status indicates failure. Output paths must be new absolute paths. No existing file is intentionally overwritten.
+For structured input, pipe a JSON object to `baker request`, for example `{"operation":"history","limit":5}`. The CLI supplies a fresh request identity and timestamp. Unhandled operations return `ok: false`. Nonzero exit status indicates failure. Use absolute paths inside raw JSON requests.
 
 To expose the bundled launcher on PATH, create a link in your own command directory without replacing an existing command:
 
@@ -56,11 +70,13 @@ ln -s /Applications/Baker.app/Contents/Resources/CLI/baker "$HOME/.local/bin/bak
 The link is optional. Existing `--adapter` and `--adapter-info` remain available.
 
 
-Formula and PDF commands process inputs on this Mac. Download the required local model first; no online fallback or account login is available.
+Headless `formula` uses the local model. Download it in Baker before starting.
 
 ## OCR plugins
 
-See [OCR plugins](plugins.md) for ZIP registration and the `plugins`, `plugin-use` and `plugin-probe` commands. Registration requires native approval; keys are never returned by the CLI.
+For `pdf`, `--provider auto` uses the saved priority. Choose `local` to use Baker’s offline model, or `plugin` to try the approved PDF extension for this job. A failed extension attempt falls back to Baker if the offline model is ready. The reply’s `provider` names the route that completed the export. The default CLI wait is 600 seconds. After a timeout, check `baker status` before retrying.
+
+See [OCR plugins](plugins.md) for ZIP registration and extension configuration. Registration requires native approval.
 
 ## Scan
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use command-specific CLI help, relative paths, and single-field output. Choose a provider for one PDF conversion and see which provider completed it.
+
 ## 0.1.6 — 2026-12-16
 
 - Open Files, Formula, Text Result, Last Export, and Capture History in one workspace. Filter, select, and move multiple captures to Trash together.
