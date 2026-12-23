@@ -1,5 +1,18 @@
 import AppKit
 
+let portraitDisplay = CGRect(x: -1200, y: -320, width: 1200, height: 1920)
+let desktopWithLeftDock = CGRect(x: -1120, y: -320, width: 1120, height: 1896)
+let withoutMenuBar = CaptureSelection.displayRect(frame: portraitDisplay, visibleFrame: desktopWithLeftDock, includeMenuBar: false)
+precondition(withoutMenuBar == CGRect(x: 0, y: 24, width: 1200, height: 1896))
+let desktopWithBottomDock = CGRect(x: -1200, y: -252, width: 1200, height: 1828)
+precondition(CaptureSelection.displayRect(frame: portraitDisplay, visibleFrame: desktopWithBottomDock, includeMenuBar: false) == withoutMenuBar)
+let desktopWithRightDock = CGRect(x: -1200, y: -320, width: 1152, height: 1896)
+precondition(CaptureSelection.displayRect(frame: portraitDisplay, visibleFrame: desktopWithRightDock, includeMenuBar: false) == withoutMenuBar)
+let fullPortrait = CGRect(origin: .zero, size: portraitDisplay.size)
+precondition(CaptureSelection.displayRect(frame: portraitDisplay, visibleFrame: desktopWithLeftDock, includeMenuBar: true) == fullPortrait)
+precondition(CaptureSelection.displayRect(frame: portraitDisplay, visibleFrame: portraitDisplay, includeMenuBar: false) == fullPortrait)
+precondition(CaptureSelection.displayRect(frame: portraitDisplay, visibleFrame: .zero, includeMenuBar: true) == fullPortrait)
+
 var checks = 0
 func check(_ condition: Bool, _ message: String) {
     precondition(condition, message); checks += 1

@@ -33,10 +33,11 @@ import SwiftUI
     @Published var refreshFailed = false
     @Published var generation = 0
     var matches: [SCWindow] {
-        let words = query.split(whereSeparator: \.isWhitespace)
+        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty else { return windows }
         return windows.filter { window in
             let name = (window.owningApplication?.applicationName ?? "") + " " + (window.title ?? "")
-            return words.allSatisfy { name.localizedStandardContains(String($0)) }
+            return words.allSatisfy { name.localizedStandardContains($0) }
         }
     }
 }
@@ -62,7 +63,7 @@ import SwiftUI
                 styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
             value.title = "Baker · Choose Window"; value.minSize = NSSize(width: 560, height: 420)
             value.isReleasedWhenClosed = false; value.delegate = self
-            value.contentView = NSHostingView(rootView: CaptureWindowGrid(state: state, reload: { [weak self] in self?.reload() }, select: { [weak self] in self?.finish($0) }))
+            value.contentView = BakerHostingView(rootView: CaptureWindowGrid(state: state, reload: { [weak self] in self?.reload() }, select: { [weak self] in self?.finish($0) }))
             panel = value; value.center(); NSApp.activate(ignoringOtherApps: true); value.makeKeyAndOrderFront(nil)
         }
     }
@@ -94,27 +95,29 @@ import SwiftUI
 }
 
 private struct CaptureWindowGrid: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var state: WindowPickerState
     let reload: () -> Void
     let select: (SCWindow?) -> Void
     @StateObject private var previews = WindowPreviewQueue()
     var body: some View {
+        let matches = state.matches
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text("Choose a window").font(BakerTypography.title)
+                Text("Choose a window").font(interfaceStyle.title)
                 Spacer()
                 BakerSearchField("Find a window", text: $state.query, searching: state.refreshing).frame(width: 210)
                 Button(action: reload) { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(BakerButtonStyle()).accessibilityLabel("Refresh windows").disabled(state.refreshing)
+                    .buttonStyle(BakerButtonStyle(iconOnly: true)).accessibilityLabel("Refresh windows").help("Refresh windows").disabled(state.refreshing)
             }.padding(20)
             Divider()
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 16)], spacing: 18) {
-                    ForEach(state.matches, id: \.windowID) { window in
-                        CaptureWindowCard(window: window, previews: previews) { select(window) }
+                    ForEach(matches, id: \.windowID) { window in
+                        CaptureWindowCard(window: window, generation: state.generation, previews: previews) { select(window) }
                     }
-                }.padding(20).id(state.generation)
-                if state.matches.isEmpty {
+                }.padding(20)
+                if matches.isEmpty {
                     Text(state.refreshing ? "Finding windows…" : state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                          ? "No windows available" : "No matching windows")
                         .foregroundStyle(.secondary).padding(30)
@@ -123,12 +126,12 @@ private struct CaptureWindowGrid: View {
             Divider()
             HStack {
                 Text(state.refreshFailed ? "Couldn’t refresh windows. Try again."
-                     : state.matches.count == 1 ? "1 window" : "\(state.matches.count) windows")
+                     : matches.count == 1 ? "1 window" : "\(matches.count) windows")
                     .font(BakerTypography.supporting).foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { select(nil) }.buttonStyle(BakerButtonStyle()).keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 20).padding(.vertical, 12)
-        }.background(BakerTheme.background).tint(BakerTheme.accent)
+        }.background(interfaceStyle.palette.background).tint(interfaceStyle.palette.accent)
     }
 }
 
@@ -138,7 +141,9 @@ private struct CaptureWindowGrid: View {
     @Published var failed = false
 }
 private struct CaptureWindowCard: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     let window: SCWindow
+    let generation: Int
     let previews: WindowPreviewQueue
     let select: () -> Void
     @StateObject private var state = WindowCardState()
@@ -147,12 +152,12 @@ private struct CaptureWindowCard: View {
         Button(action: select) {
             VStack(alignment: .leading, spacing: 9) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 9).fill(BakerTheme.surface)
+                    interfaceStyle.shape(9).fill(interfaceStyle.palette.surface)
                     if let image = state.image { Image(nsImage: image).resizable().scaledToFit().padding(6) }
                     else if state.failed { Image(systemName: "macwindow").font(.system(size: 28)).foregroundStyle(.secondary) }
                     else { ProgressView().controlSize(.small) }
-                }.frame(height: 132).clipShape(RoundedRectangle(cornerRadius: 9))
-                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(state.hovered || focused ? BakerTheme.accent : .clear, lineWidth: state.hovered || focused ? 2 : 1))
+                }.frame(height: 132).clipShape(interfaceStyle.shape(9))
+                    .overlay(interfaceStyle.shape(9).strokeBorder(state.hovered || focused ? interfaceStyle.palette.accent : .clear, lineWidth: state.hovered || focused ? 2 : 1))
                 HStack(spacing: 8) {
                     if let icon = window.owningApplication.flatMap({ NSRunningApplication(processIdentifier: $0.processID)?.icon }) {
                         Image(nsImage: icon).resizable().frame(width: 26, height: 26)
@@ -167,8 +172,8 @@ private struct CaptureWindowCard: View {
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).onHover { state.hovered = $0 }
             .accessibilityLabel((window.owningApplication?.applicationName ?? "Application") + ", " + (window.title ?? "Untitled window"))
-            .task(id: window.windowID) {
-                guard state.image == nil else { return }
+            .task(id: generation) {
+                state.failed = false
                 do {
                     let image = try await previews.image(window); try Task.checkCancellation()
                     state.image = NSImage(cgImage: image, size: .zero)

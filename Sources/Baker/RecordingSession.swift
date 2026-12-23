@@ -131,8 +131,10 @@ final class RecordingSession: ObservableObject {
         }
     }
 
+    var canStop: Bool { (state == .preparing || state == .recording) && !stopRequested }
+
     func stop() {
-        guard state == .preparing || state == .recording else { return }
+        guard canStop else { return }
         stopRequested = true; message = "Finishing recording…"
     }
 
@@ -167,28 +169,29 @@ final class RecordingSession: ObservableObject {
         let panel = RecordingPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         RecordingSetup.style(panel)
         panel.onEscape = { [weak self] in self?.cancel() }
-        panel.contentView = NSHostingView(rootView: RecordingControls(session: self))
+        panel.contentView = BakerHostingView(rootView: RecordingControls(session: self))
         panel.alphaValue = 0; panel.orderFrontRegardless(); RecordingSetup.reveal(panel); self.panel = panel
     }
 }
 
 private struct RecordingControls: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var session: RecordingSession
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
-                Circle().fill(session.state == .recording ? Color.red : BakerTheme.accent).frame(width: 8, height: 8)
-                Text(session.format.title).font(.headline)
-                Text(time).monospacedDigit().font(.headline)
+                interfaceStyle.shape(4).fill(session.state == .recording ? Color.red : interfaceStyle.palette.accent).frame(width: 8, height: 8)
+                Text(session.format.title).font(interfaceStyle.sectionFont)
+                Text(time).font(BakerTypography.figures)
                 Spacer()
                 Button(action: session.stop) { Image(systemName: "stop.fill") }
-                    .buttonStyle(.borderedProminent).font(BakerTypography.body).tint(BakerTheme.accent)
+                    .buttonStyle(BakerButtonStyle(prominent: true, iconOnly: true))
                     .disabled(session.state != .recording).help("Stop recording").accessibilityLabel("Stop recording")
                 Button(action: session.cancel) { Image(systemName: "xmark") }
-                    .buttonStyle(.plain).help("Discard recording").accessibilityLabel("Discard recording")
+                    .buttonStyle(BakerButtonStyle(iconOnly: true)).help("Discard recording").accessibilityLabel("Discard recording")
             }
             ProgressView(value: min(session.elapsed, session.format.maximumDuration), total: session.format.maximumDuration)
-                .font(BakerTypography.body).tint(BakerTheme.accent)
+                .font(BakerTypography.body).tint(interfaceStyle.palette.accent)
             HStack {
                 Text(session.state == .recording ? "Up to \(Int(session.format.maximumDuration)) seconds" : session.message)
                     .lineLimit(1)
@@ -196,8 +199,8 @@ private struct RecordingControls: View {
                 if session.droppedFrames > 0 { Text("\(session.droppedFrames) skipped") }
             }.font(BakerTypography.supporting).foregroundStyle(.secondary)
         }.padding(16).frame(width: 300, height: 106)
-            .background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.primary.opacity(0.12)))
+            .background(interfaceStyle.palette.surface, in: interfaceStyle.shape(18))
+            .overlay(interfaceStyle.shape(18).strokeBorder(.primary.opacity(0.12)))
     }
     private var time: String { String(format: "%02d:%02d", Int(session.elapsed) / 60, Int(session.elapsed) % 60) }
 }

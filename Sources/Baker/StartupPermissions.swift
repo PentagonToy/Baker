@@ -28,7 +28,7 @@ import SwiftUI
         let value = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 260),
             styleMask: [.titled, .closable], backing: .buffered, defer: false)
         value.title = "Baker · Permissions"; value.isReleasedWhenClosed = false; value.delegate = self
-        value.contentView = NSHostingView(rootView: StartupPermissionsView(access: self, screen: screen))
+        value.contentView = BakerHostingView(rootView: StartupPermissionsView(access: self, screen: screen))
         value.center(); window = value
         NSApp.activate(ignoringOtherApps: true); value.makeKeyAndOrderFront(nil)
     }
@@ -40,11 +40,12 @@ import SwiftUI
 }
 
 private struct StartupPermissionsView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var access: StartupPermissions
     @ObservedObject var screen: ScreenRecordingPermission
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Ready to capture").font(BakerTypography.title)
+            Text("Ready to capture").font(interfaceStyle.title)
             VStack(spacing: 16) {
                 permissionRow("Screen recording", symbol: "viewfinder", allowed: screen.allowed) { screen.request() }
                 permissionRow("Control other apps", symbol: "keyboard", allowed: access.controlAllowed) { ControlAccess.request(); access.refresh() }
@@ -57,7 +58,7 @@ private struct StartupPermissionsView: View {
                 Button("Continue", action: access.finish).buttonStyle(BakerButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
             }
         }.padding(24).frame(width: 440).fixedSize(horizontal: false, vertical: true)
-            .background(BakerTheme.background).tint(BakerTheme.accent)
+            .background(interfaceStyle.palette.background).tint(interfaceStyle.palette.accent)
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in screen.refresh(); access.refresh() }
     }
     private func permissionRow(_ title: String, symbol: String, allowed: Bool, action: @escaping () -> Void) -> some View {
@@ -65,7 +66,7 @@ private struct StartupPermissionsView: View {
             Image(systemName: symbol).frame(width: 20).foregroundStyle(.secondary)
             Text(title).font(BakerTypography.body)
             Spacer()
-            if allowed { Image(systemName: "checkmark.circle.fill").foregroundStyle(BakerTheme.success).accessibilityLabel("Allowed") }
+            if allowed { Image(systemName: "checkmark.circle.fill").foregroundStyle(interfaceStyle.palette.success).accessibilityLabel("Allowed") }
             else { Button("Allow…", action: action).buttonStyle(BakerButtonStyle()) }
         }
     }

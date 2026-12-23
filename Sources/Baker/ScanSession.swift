@@ -96,7 +96,7 @@ import UniformTypeIdentifiers
                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
             value.title = "Baker · Scan"; value.isReleasedWhenClosed = false; value.delegate = self; value.center(); window = value
         }
-        window?.contentView = NSHostingView(rootView: ScanSetup(session: self))
+        window?.contentView = BakerHostingView(rootView: ScanSetup(session: self))
         NSApp.activate(ignoringOtherApps: true); window?.makeKeyAndOrderFront(nil)
     }
     func chooseSource() {
@@ -294,7 +294,7 @@ import UniformTypeIdentifiers
         window?.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window?.minSize = NSSize(width: 620, height: 500)
         if let window, window.frame.width < 620 || window.frame.height < 500 { window.setContentSize(NSSize(width: 780, height: 660)); window.center() }
-        window?.contentView = NSHostingView(rootView: ScanReview(session: self))
+        window?.contentView = BakerHostingView(rootView: ScanReview(session: self))
         if activate { NSApp.activate(ignoringOtherApps: true); window?.makeKeyAndOrderFront(nil) }
         else { window?.orderFront(nil) }
     }
@@ -305,7 +305,7 @@ import UniformTypeIdentifiers
         p.title = "Baker · Scan Controls"; p.level = .floating; p.hidesOnDeactivate = false; p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.isMovableByWindowBackground = true; p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = true
-        p.contentView = NSHostingView(rootView: ScanControls(session: self)); panel?.contentView = nil; panel?.close(); panel = p; p.orderFrontRegardless()
+        p.contentView = BakerHostingView(rootView: ScanControls(session: self)); panel?.contentView = nil; panel?.close(); panel = p; p.orderFrontRegardless()
     }
     func discard() {
         guard !working else { return }

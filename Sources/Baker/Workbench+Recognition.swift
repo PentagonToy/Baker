@@ -30,9 +30,19 @@ extension Workbench {
         usage.record()
         return result
     }
-    func convertDocument(source: URL, destination: URL, format: PDFExportFormat, options: PDFConversionOptions, usePlugin: Bool = true,
+    func convertDocument(source: URL, destination: URL, format: PDFExportFormat, options: PDFConversionOptions, provider: PDFProvider = .auto,
                          progress: @escaping @MainActor (PDFConversionProgress) -> Void) async throws -> PDFConversionReport {
-        if usePlugin, let plugin = plugins.selected(for: "pdf", format: format) {
+        let plugin: OCRPlugins.Entry?
+        switch provider {
+        case .auto: plugin = plugins.selected(for: "pdf", format: format)
+        case .local: plugin = nil
+        case .plugin:
+            guard let approved = plugins.entries.first(where: { $0.manifest.operations.contains("pdf") }) else {
+                throw BakerError(message: "Approve a plugin that supports PDF conversion in Settings → Extensions.", code: .configurationInvalid)
+            }
+            plugin = approved
+        }
+        if let plugin {
             progress(PDFConversionProgress(pageNumber: 0, totalPages: 0, phase: .recognising, message: "Converting…", provider: plugin.manifest.label))
             do {
                 let result = try await plugins.run(plugin, operation: "pdf", input: source, destination: destination, format: format)

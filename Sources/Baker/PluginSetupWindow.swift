@@ -14,7 +14,7 @@ import WebKit
               parts.fragment == nil, !parts.path.isEmpty else { return nil }
         return parts.url
     }
-    init(url: URL, cancel: @escaping () -> Void) {
+    init(url: URL, retro: Bool, cancel: @escaping () -> Void) {
         origin = url; onCancel = cancel
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
@@ -27,9 +27,12 @@ import WebKit
         webView.navigationDelegate = self
         let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancelSetup))
         let passwordsButton = NSButton(title: "Passwords…", target: self, action: #selector(openPasswords))
-        passwordsButton.bezelStyle = .rounded
+        for button in [cancelButton, passwordsButton] {
+            button.bezelStyle = retro ? .smallSquare : .rounded
+            if retro { button.font = .monospacedSystemFont(ofSize: 12, weight: .medium) }
+        }
         passwordsButton.toolTip = "Open Apple Passwords to choose saved account details."
-        cancelButton.bezelStyle = .rounded; cancelButton.keyEquivalent = "\u{1b}"
+        cancelButton.keyEquivalent = "\u{1b}"
         let content = NSView(); window.contentView = content
         for view in [webView, cancelButton, passwordsButton] { view.translatesAutoresizingMaskIntoConstraints = false; content.addSubview(view) }
         NSLayoutConstraint.activate([

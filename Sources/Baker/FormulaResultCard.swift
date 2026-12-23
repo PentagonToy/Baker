@@ -7,6 +7,7 @@ enum FormulaCardLayout {
 }
 
 struct FormulaResultCard: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var model: Workbench
     let record: CaptureRecord
@@ -41,11 +42,11 @@ struct FormulaResultCard: View {
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 case .ready:
                     ZStack {
-                        RoundedRectangle(cornerRadius: 8).fill(BakerTheme.paper)
+                        interfaceStyle.shape(8).fill(interfaceStyle.palette.paper)
                         if let preview = result.preview {
                             Image(nsImage: preview).resizable().scaledToFit().blendMode(colorScheme == .dark ? .normal : .multiply).padding(8)
-                        } else if result.previewError != nil {
-                            ScrollView { Text(result.latex).font(.system(size: 13, design: .monospaced)).foregroundStyle(.black).textSelection(.enabled).padding(10) }
+                        } else if let error = result.previewError {
+                            Text("Preview unavailable").font(interfaceStyle.supportingFont).foregroundStyle(.black).help(error)
                         } else { ProgressView("Rendering…").controlSize(.small).foregroundStyle(.black) }
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                     if result.format == .unicode {
@@ -55,18 +56,15 @@ struct FormulaResultCard: View {
                 }
             }.frame(minHeight: 72, maxHeight: .infinity)
             if result.phase == .ready {
-                Picker("Copy format", selection: Binding(get: { result.format }, set: { model.chooseFormulaFormat(record.id, $0) })) {
-                        Text("LaTeX").tag(OutputFormat.latex)
-                        Text("Markdown").tag(OutputFormat.markdown)
-                        Text("Keynote").tag(OutputFormat.keynote)
-                        Text("Unicode").tag(OutputFormat.unicode)
-                }.pickerStyle(.segmented).labelsHidden().controlSize(.small)
-                    .accessibilityLabel("Copy format").frame(maxWidth: .infinity)
+                BakerSegmentedPicker(title: "Copy format",
+                    selection: Binding(get: { result.format }, set: { model.chooseFormulaFormat(record.id, $0) }),
+                    choices: [("LaTeX", .latex), ("Markdown", .markdown), ("Keynote", .keynote), ("Unicode", .unicode)])
+                    .frame(maxWidth: .infinity).frame(height: 32)
                 HStack {
                     if result.format == .latex {
-                        Picker("LaTeX style", selection: Binding(get: { result.style }, set: { model.chooseLatexStyle(record.id, $0) })) {
-                            ForEach(LatexCopyStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                        }.labelsHidden().frame(maxWidth: 220)
+                        BakerDropdown(title: "LaTeX style",
+                            selection: Binding(get: { result.style }, set: { model.chooseLatexStyle(record.id, $0) }),
+                            choices: LatexCopyStyle.allCases.map { ($0.rawValue, $0) }).frame(maxWidth: 220)
                     } else if result.format == .keynote {
                         Text(result.keynoteWarning.isEmpty ? "Keynote LaTeX · no delimiters" : "Check compatibility").font(BakerTypography.supporting).foregroundStyle(.secondary).help(result.keynoteWarning)
                     } else if result.format == .unicode {
@@ -81,15 +79,15 @@ struct FormulaResultCard: View {
                         .font(BakerTypography.supporting).foregroundStyle(.secondary).lineLimit(1)
                     Spacer(minLength: 8)
                     Button("Copy") { model.copyFormula(record.id) }
-                        .buttonStyle(.borderedProminent).tint(BakerTheme.accent).fixedSize()
+                        .buttonStyle(BakerButtonStyle(prominent: true)).tint(interfaceStyle.palette.accent).fixedSize()
                 }
             } else {
                 Text(result.phase == .recognising ? "The selected format will copy automatically." : "The original capture is saved in history.")
                     .font(BakerTypography.supporting).foregroundStyle(.secondary)
             }
         }
-        .padding(14).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.2), lineWidth: 1))
+        .padding(14).background(interfaceStyle.isRetro ? AnyShapeStyle(interfaceStyle.palette.surface) : AnyShapeStyle(.regularMaterial), in: interfaceStyle.shape(14))
+        .overlay(interfaceStyle.shape(14).strokeBorder(interfaceStyle.isRetro ? interfaceStyle.palette.border : .white.opacity(0.2), lineWidth: 1))
         .padding(3)
         .accessibilityElement(children: .contain).accessibilityLabel("Formula result")
     }

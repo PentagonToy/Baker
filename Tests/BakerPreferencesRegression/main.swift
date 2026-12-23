@@ -14,6 +14,12 @@ check(store[PreferenceKeys.formulaHistoryLimit] == 50, "History default retained
 check(store[PreferenceKeys.imageHistoryLimit] == 0, "Images default to no count limit")
 check(store[PreferenceKeys.imageHistoryDays] == 0, "Images default to no age limit")
 check(store[PreferenceKeys.imageHistoryApprovedDirectory].isEmpty, "No directory approved for automatic removal by default")
+check(store[PreferenceKeys.interfaceStyle] == "retro", "Retro is the default interface")
+store[PreferenceKeys.interfaceStyle] = "modern"
+check(store[PreferenceKeys.interfaceStyle] == "modern", "Modern selection persists")
+check(store[PreferenceKeys.includeMenuBar], "Existing display capture includes the menu bar by default")
+store[PreferenceKeys.includeMenuBar] = false
+check(!store[PreferenceKeys.includeMenuBar], "Excluding the menu bar persists")
 check(store[PreferenceKeys.appearance] == "system", "System theme default")
 check(store.captureDirectory == nil, "Unconfigured directory remains absent")
 check(store.needsInitialStorageChoice(hasSavedItems: false), "New setup offers storage")
@@ -63,6 +69,11 @@ let data = try JSONEncoder().encode(valid)
 let decoded = try JSONDecoder().decode(SettingsPreset.self, from: data)
 check(decoded == valid, "Portable preset round trip")
 let fields = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+check(decoded.includeMenuBar == nil, "Older presets leave the menu bar preference alone")
+var newPreset = valid
+newPreset.includeMenuBar = false
+let newDecoded = try JSONDecoder().decode(SettingsPreset.self, from: JSONEncoder().encode(newPreset))
+check(newDecoded.includeMenuBar == false, "New presets preserve the menu bar preference")
 var weekFields = fields; weekFields["formulaHistoryDays"] = 7
 let weekPreset = try JSONDecoder().decode(SettingsPreset.self, from: JSONSerialization.data(withJSONObject: weekFields))
 try weekPreset.validate()

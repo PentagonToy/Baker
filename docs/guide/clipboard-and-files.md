@@ -1,10 +1,10 @@
 # Files and PDF conversion
 
-Choose **Convert PDF…** from the Baker menu to pick PDFs directly, or open **Workspace → Files** to drop PDFs and images. **Choose Files…** opens the file picker. Import a web link or use the clipboard from **Other Sources** or **Add Sources**.
+Choose **Convert PDF…** from the Baker menu to pick PDFs directly, or open **Workspace → Files** to drop PDFs and images. **Choose Files…** opens the file picker. Use **Add Files…** once the queue contains files, or open **Other Sources** to import a web link or use the clipboard.
 
 1. Add up to 50 items.
 2. For documents, choose **PDF**, **Markdown** (initial format) or **LaTeX** under **Source output**.
-3. Choose **Convert Files**, or **Import Images** for an image-only queue. Baker processes one file at a time.
+3. Choose **Convert PDFs**, **Save PDFs**, **Process Files**, or **Import Images**, depending on the queue and chosen format. Baker processes one file at a time.
 4. Document exports save automatically to your save folder. Choose **Open** to view a result or **Save As…** for another copy. To locate the result on disk, right-click its row and choose **Reveal in Finder**.
 
 Images are copied into capture history. Choose **Formula** beside an imported image to recognise it. Original files stay in place.
@@ -13,7 +13,7 @@ Images are copied into capture history. Choose **Formula** beside an imported im
 
 1. Choose **Import Web Content…** from the sources menu, paste a link and choose **Open**.
 2. Choose **Add** to queue the page. If the site needs sign-in or a security check, choose **Continue Here…** and complete it in the web view. Choose **Add Page** or **Add PDF** once the content is ready.
-3. Choose a format under **Source output**, then choose **Convert Files**.
+3. Choose a format under **Source output**, then choose **Convert PDFs** or **Save PDFs**.
 
 **PDF** creates a searchable reading copy of a web page or saves the downloaded PDF unchanged. **Markdown** and **LaTeX** use the PDF conversion engine. If a plugin is selected, Baker asks before giving it a web PDF and lets you choose local conversion instead.
 

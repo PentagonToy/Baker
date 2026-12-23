@@ -54,7 +54,7 @@ extension Workbench {
     }
     func settingsPreset() -> SettingsPreset {
         SettingsPreset(copyImages: copyCapturedImages, copyText: copyRecognisedText, openTextEditor: showResults,
-            captureSounds: captureSounds, hideDesktopIcons: hideDesktopIcons, visibleCaptures: visibleCaptures,
+            captureSounds: captureSounds, hideDesktopIcons: hideDesktopIcons, includeMenuBar: includeMenuBar, visibleCaptures: visibleCaptures,
             formulaHistoryLimit: formulaHistoryLimit, formulaHistoryDays: formulaHistoryDays, mathFont: mathFont,
             languages: selectedOCRLanguages, formulaFormat: preferredFormulaFormat.rawValue, latexStyle: preferredLatexStyle.rawValue)
     }
@@ -63,6 +63,7 @@ extension Workbench {
         applyingPreset = true
         copyCapturedImages = preset.copyImages; copyRecognisedText = preset.copyText; showResults = preset.openTextEditor
         captureSounds = preset.captureSounds; hideDesktopIcons = preset.hideDesktopIcons; visibleCaptures = preset.visibleCaptures
+        if let includeMenuBar = preset.includeMenuBar { self.includeMenuBar = includeMenuBar }
         formulaHistoryLimit = preset.formulaHistoryLimit; formulaHistoryDays = preset.formulaHistoryDays; mathFont = preset.mathFont
         ocrLanguageSelection = preset.languages.joined(separator: ",")
         preferences[PreferenceKeys.formulaOutputFormat] = preset.formulaFormat

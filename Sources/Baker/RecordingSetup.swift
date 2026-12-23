@@ -48,11 +48,11 @@ final class RecordingSetup {
                 let format = preferredFormat ?? RecordingFormat(rawValue: preferences[PreferenceKeys.recordingFormat]) ?? .video
                 let rect = RecordingPlacement.selection(region.rect, on: region.screen.frame)
                 outline = Self.outline(rect)
-                let frame = RecordingPlacement.controls(selection: rect, visible: region.screen.visibleFrame, size: CGSize(width: 300, height: 246))
+                let frame = RecordingPlacement.controls(selection: rect, visible: region.screen.visibleFrame, size: CGSize(width: 300, height: 286))
                 let panel = RecordingPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
                 Self.style(panel)
                 panel.onEscape = { [weak self] in self?.finish(.cancel) }
-                panel.contentView = NSHostingView(rootView: RecordingSetupView(region: region, draft: RecordingSetupDraft(format: format)) { [weak self] result in self?.finish(result) })
+                panel.contentView = BakerHostingView(rootView: RecordingSetupView(region: region, draft: RecordingSetupDraft(format: format)) { [weak self] result in self?.finish(result) })
                 self.panel = panel
                 panel.alphaValue = 0
                 panel.makeKeyAndOrderFront(nil)
@@ -85,7 +85,7 @@ final class RecordingSetup {
     static func outline(_ selection: CGRect) -> NSPanel {
         let panel = NSPanel(contentRect: selection.insetBy(dx: -3, dy: -3), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         style(panel); panel.ignoresMouseEvents = true; panel.hasShadow = false
-        panel.contentView = NSHostingView(rootView: RoundedRectangle(cornerRadius: 3).strokeBorder(Color.white, style: StrokeStyle(lineWidth: 2, dash: [10, 5])).padding(1))
+        panel.contentView = BakerHostingView(rootView: Rectangle().strokeBorder(Color.white, style: StrokeStyle(lineWidth: 2, dash: [10, 5])).padding(1))
         panel.orderFrontRegardless()
         return panel
     }
@@ -99,41 +99,40 @@ final class RecordingSetup {
 }
 
 private struct RecordingSetupView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     let region: CaptureRegion
     @ObservedObject var draft: RecordingSetupDraft
     let complete: (RecordingSetupResult) -> Void
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                Label("Record", systemImage: "record.circle").font(.headline)
+                Label("Record", systemImage: "record.circle").font(interfaceStyle.sectionFont)
                 Spacer()
                 Button { complete(.cancel) } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.plain).accessibilityLabel("Cancel recording")
+                    .buttonStyle(BakerButtonStyle(iconOnly: true)).accessibilityLabel("Cancel recording").help("Cancel recording")
             }
-            Picker("Format", selection: $draft.format) {
-                Text("Video").tag(RecordingFormat.video)
-                Text("GIF").tag(RecordingFormat.gif)
-            }.pickerStyle(.segmented).labelsHidden()
+            BakerSegmentedPicker(title: "Format", selection: $draft.format,
+                choices: [("Video", .video), ("GIF", .gif)]).frame(height: 28)
             HStack {
                 Text(dimensions).monospacedDigit().font(BakerTypography.supporting)
                 Spacer()
                 Button { complete(.reselect) } label: { Image(systemName: "viewfinder") }
-                    .help("Choose another region").accessibilityLabel("Choose another region")
+                    .buttonStyle(BakerButtonStyle(iconOnly: true)).help("Choose another region").accessibilityLabel("Choose another region")
             }
-            Toggle("Show cursor", isOn: $draft.showsCursor).toggleStyle(.checkbox).font(BakerTypography.body).frame(maxWidth: .infinity, alignment: .leading)
+            Toggle("Show cursor", isOn: $draft.showsCursor).toggleStyle(BakerToggleStyle()).font(BakerTypography.body).frame(maxWidth: .infinity, alignment: .leading)
             if draft.format == .video {
-                Toggle("System audio", isOn: $draft.capturesAudio).toggleStyle(.checkbox).font(BakerTypography.body).frame(maxWidth: .infinity, alignment: .leading)
+                Toggle("System audio", isOn: $draft.capturesAudio).toggleStyle(BakerToggleStyle()).font(BakerTypography.body).frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Label("GIF has no sound", systemImage: "speaker.slash").font(BakerTypography.body).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             Button { complete(.start(RecordingOptions(format: draft.format, showsCursor: draft.showsCursor, capturesAudio: draft.format == .video && draft.capturesAudio))) } label: {
                 Label("Record \(draft.format.title)", systemImage: "record.circle.fill").frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            }.buttonStyle(BakerButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
             Text("\(draft.format.framesPerSecond) fps · Up to \(Int(draft.format.maximumDuration)) seconds")
                 .font(BakerTypography.supporting).foregroundStyle(.secondary)
-        }.padding(16).frame(width: 300, height: 246).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.primary.opacity(0.12)))
-            .font(BakerTypography.body).tint(BakerTheme.accent)
+        }.padding(16).frame(width: 300, height: 286).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(18))
+            .overlay(interfaceStyle.shape(18).strokeBorder(.primary.opacity(0.12)))
+            .font(BakerTypography.body).tint(interfaceStyle.palette.accent)
     }
     private var dimensions: String {
         let size = try? draft.format.dimensions(width: Int(region.rect.width * region.screen.backingScaleFactor), height: Int(region.rect.height * region.screen.backingScaleFactor))

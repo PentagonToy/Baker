@@ -169,12 +169,9 @@ struct AppUpdatesSettings: View {
     @StateObject private var offer = UpdateOffer()
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Check automatically")
-                Spacer()
-                Toggle("Check automatically", isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
-            }.frame(minHeight: 30).help("Checks GitHub once a day. Install updates manually.")
+            Toggle("Check automatically", isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
+                .toggleStyle(BakerToggleStyle(trailing: true))
+                .help("Checks GitHub once a day. Install updates manually.")
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     if updates.checking {
@@ -230,6 +227,7 @@ struct AppUpdatesSettings: View {
 
 
 private struct ReleaseNotesView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     let notes: String
     private func inline(_ text: String) -> AttributedString {
         var value = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
@@ -257,7 +255,7 @@ private struct ReleaseNotesView: View {
                         }
                     case .code:
                         Text(block.text).font(.system(.caption, design: .monospaced)).padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                            .frame(maxWidth: .infinity, alignment: .leading).background(.quaternary, in: interfaceStyle.shape(8))
                     case .paragraph: Text(inline(block.text))
                     }
                 }

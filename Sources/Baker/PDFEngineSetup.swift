@@ -168,19 +168,20 @@ final class PDFEngineSetup: ObservableObject {
 }
 
 struct PDFEngineSetupView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var setup: PDFEngineSetup
     var inUse = false
     var embedded = false
     var showsCancel = true
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(setup.ready ? "PDF model installed" : "Download for PDF conversion", systemImage: setup.ready ? "checkmark.circle.fill" : "arrow.down.circle").font(BakerTypography.section).foregroundStyle(setup.ready ? BakerTheme.success : Color.primary)
-            if !setup.ready || setup.working || setup.failure != nil { Text(setup.message).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk).fixedSize(horizontal: false, vertical: true) }
+            Label(setup.ready ? "PDF model installed" : "Download for PDF conversion", systemImage: setup.ready ? "checkmark.circle.fill" : "arrow.down.circle").font(BakerTypography.section).foregroundStyle(setup.ready ? interfaceStyle.palette.success : Color.primary)
+            if !setup.ready || setup.working || setup.failure != nil { Text(setup.message).font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk).fixedSize(horizontal: false, vertical: true) }
             if setup.working {
                 ProgressView(value: setup.progress)
                 HStack {
                     Text(setup.progress < 1 ? "\(Int(setup.progress * 100))% downloaded" : "Verifying files…")
-                        .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                        .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
                     if showsCancel {
                         Spacer()
                         Button("Cancel", action: setup.cancel)
@@ -191,14 +192,14 @@ struct PDFEngineSetupView: View {
                     Button(setup.ready ? "Reinstall" : "Download · " + setup.downloadSize, action: setup.prepare).disabled(!setup.available || inUse)
                     if setup.ready {
                         Button("Remove…") { setup.confirmRemoval = true }.disabled(inUse)
-                            .confirmationDialog("Remove the PDF engine?", isPresented: $setup.confirmRemoval) {
+                            .bakerConfirmation("Remove the PDF engine?", isPresented: $setup.confirmRemoval) {
                                 Button("Remove PDF Engine", role: .destructive, action: setup.remove)
                             } message: { Text("Your files and history remain. PDF conversion will need another download.") }
                     }
                 }
-                Text("Download: \(setup.downloadSize) · Installed: \(setup.installedSize)").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                Text("Download: \(setup.downloadSize) · Installed: \(setup.installedSize)").font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
             }
-            Text("Local PDF conversion only. Loads when needed.").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
-        }.padding(embedded ? 0 : 18).frame(maxWidth: .infinity, alignment: .leading).background(embedded ? Color.clear : BakerTheme.surface, in: RoundedRectangle(cornerRadius: 13))
+            Text("Local PDF conversion only. Loads when needed.").font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+        }.padding(embedded ? 0 : 18).frame(maxWidth: .infinity, alignment: .leading).background(embedded ? Color.clear : interfaceStyle.palette.surface, in: interfaceStyle.shape(13))
     }
 }

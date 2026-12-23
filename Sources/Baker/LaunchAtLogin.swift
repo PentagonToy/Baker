@@ -90,12 +90,8 @@ struct LaunchAtLoginSettings: View {
     @ObservedObject var controller: LaunchAtLogin
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Launch at login")
-                Spacer()
-                Toggle("Launch at login", isOn: Binding(get: { controller.enabled || controller.needsApproval }, set: controller.setEnabled))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small).disabled(!controller.available)
-            }.frame(minHeight: 30).help(controller.description)
+            Toggle("Launch at login", isOn: Binding(get: { controller.enabled || controller.needsApproval }, set: controller.setEnabled))
+                .toggleStyle(BakerToggleStyle(trailing: true)).disabled(!controller.available).help(controller.description)
             if controller.needsApproval {
                 Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
             }

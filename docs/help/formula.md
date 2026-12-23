@@ -4,7 +4,7 @@ The Formula workspace identifies the recognition provider. Historical results wi
 
 Crop one equation clearly. Compare the original and rendered result, especially signs, scripts and matrix entries.
 
-Captured formulas open in the Formula workspace and copy automatically. Use the sidebar to return to Files, Text Result or Capture History.
+Capture a formula with the shortcut or choose **Recognise Formula** from the menu bar. Baker copies the result and shows a preview below its menu bar icon. Press a key or click outside the preview to dismiss it. Results remain available in the **Formula** history grid.
 
 ## Recognition engine
 
@@ -40,9 +40,9 @@ Keynote has its own equation parser. [Apple documents](https://support.apple.com
 
 ## Preview and chemistry
 
-Bundled [KaTeX 0.19.0](https://katex.org/docs/support_table.html) renders common operators, accents, limits, sized delimiters, fractions, matrices, aligned equations and cases. Complete sequences of delimited formulas retain their separate rows and literal annotations in previews and Keynote output. Ordinary LaTeX copying keeps the source. Unsupported notation shows its source and an explanation; saved and copied LaTeX remain available.
+Bundled [KaTeX 0.19.0](https://katex.org/docs/support_table.html) renders common operators, accents, limits, sized delimiters, fractions, matrices, aligned equations and cases. Complete sequences of delimited formulas retain their separate rows and literal annotations in previews and Keynote output. Ordinary LaTeX copying keeps the source. If a preview is unavailable, you can review the original capture or open the LaTeX source with **Edit**.
 
-The mhchem extension renders `\ce{H2O}`, ions, isotopes and reactions such as `\ce{2 H2 + O2 -> 2 H2O}`. Ordinary notation such as `\mathrm{SO_4}^{2-}` also works. Chemical OCR accuracy has not been established; Baker does not reconstruct molecular structures.
+The mhchem extension renders chemical formulae, ions, isotopes, physical units such as `\pu{9.81 m/s2}`, and reactions such as `\ce{2 H2 + O2 -> 2 H2O}`. Ordinary notation such as `\mathrm{SO_4}^{2-}` also works. Chemical OCR accuracy has not been established; Baker does not reconstruct molecular structures.
 
 Chemformula’s braced `\ch{...}` and chemfig structures remain unsupported. Their LaTeX source and whitespace are preserved, with warnings for incompatible destinations. Successful rendering establishes neither OCR correctness nor Keynote or Unicode compatibility.
 

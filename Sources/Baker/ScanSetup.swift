@@ -9,7 +9,7 @@ struct ScanDelayField: View {
     var body: some View {
         HStack(spacing: 8) {
             TextField("Delay", value: $seconds, format: .number.precision(.fractionLength(0...2)))
-                .textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing).frame(width: 64)
+                .bakerField().multilineTextAlignment(.trailing).frame(width: 64)
                 .accessibilityLabel("Page delay in seconds")
             Text("sec").foregroundStyle(.secondary)
         }.help("0.1–60 seconds after each page turn")
@@ -17,11 +17,12 @@ struct ScanDelayField: View {
 }
 
 struct ScanSetup: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var session: ScanSession
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Scan pages").font(BakerTypography.title)
+                Text("Scan pages").font(interfaceStyle.title)
                 Spacer()
                 Image(systemName: "doc.viewfinder").font(.system(size: 20, weight: .medium)).foregroundStyle(.secondary)
                     .accessibilityHidden(true)
@@ -64,14 +65,14 @@ struct ScanSetup: View {
                     .keyboardShortcut(.defaultAction)
             }.padding(.horizontal, 24).padding(.vertical, 16)
         }.frame(width: 620).fixedSize(horizontal: false, vertical: true)
-            .background(BakerTheme.background).tint(BakerTheme.accent)
+            .background(interfaceStyle.palette.background).tint(interfaceStyle.palette.accent)
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in session.refreshAccessibility() }
     }
     private var source: some View {
         Button(action: session.chooseSource) {
             VStack(alignment: .leading, spacing: 10) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12).fill(BakerTheme.surface)
+                    interfaceStyle.shape(12).fill(interfaceStyle.palette.surface)
                     if let preview = session.sourcePreview {
                         Image(nsImage: preview).resizable().scaledToFit().padding(8)
                     } else {
@@ -80,8 +81,8 @@ struct ScanSetup: View {
                             Text(session.sourceName == nil ? "Choose Window…" : "Preview unavailable").font(BakerTypography.section)
                         }.foregroundStyle(.secondary)
                     }
-                }.frame(height: 174).clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(BakerTheme.border))
+                }.frame(height: 174).clipShape(interfaceStyle.shape(12))
+                    .overlay(interfaceStyle.shape(12).strokeBorder(interfaceStyle.palette.border))
                 if let name = session.sourceName {
                     HStack(spacing: 6) {
                         Text(name).font(BakerTypography.supporting).lineLimit(1).truncationMode(.middle)

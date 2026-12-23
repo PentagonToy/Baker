@@ -25,9 +25,9 @@ check(oldCaptureLayout.orderedEntries(captureGroup).filter { $0 == "captureWindo
 check(oldCaptureLayout.hidden.contains("captureText"), "New Window command preserves hidden commands")
 var layout = BakerMenuLayout()
 let capture = BakerMenuGroup.all.first { $0.id == "capture" }!
-check(layout.move("captureAll", to: "captureFormula", group: "capture"), "Move down")
-check(layout.orderedEntries(capture).last == "recordScreen", "Neighbour retained")
-check(layout.orderedEntries(capture).firstIndex(of: "captureAll") == layout.orderedEntries(capture).firstIndex(of: "captureFormula").map { $0 + 1 }, "Dropped at destination")
+check(layout.move("captureFormula", to: "captureText", group: "capture"), "Move down")
+check(layout.orderedEntries(capture).last == "repeatCaptureArea", "Neighbour retained")
+check(layout.orderedEntries(capture).firstIndex(of: "captureFormula") == layout.orderedEntries(capture).firstIndex(of: "captureText").map { $0 + 1 }, "Dropped at destination")
 check(layout.move("captureAll", to: "captureRegion", group: "capture"), "Move up")
 check(layout.orderedEntries(capture).first == "captureAll", "Move to first")
 let before = layout

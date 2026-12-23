@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Choose Retro or Modern in Appearance. The redesigned Files and Formula views make it easier to import images, PDFs, and web content.
+- Capture formulas from the menu bar and review the result there. Previews support more maths and chemistry notation and preserve spacing in units and labels.
+- Find area, formula, text, and scrolling captures at the top of the default menu. Finish scrolling captures and control active scans, recordings, and file jobs from the menu bar.
+- Choose whether full-display captures include the menu bar in Settings → Capture.
+- Use command-specific CLI help, relative paths, and single-field output. Choose a provider for one PDF conversion and see which provider completed it.
+
 ## 0.1.6 — 2026-12-16
 
 - Open Files, Formula, Text Result, Last Export, and Capture History in one workspace. Filter, select, and move multiple captures to Trash together.

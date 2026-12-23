@@ -219,27 +219,26 @@ final class FormulaSetup: ObservableObject {
 }
 
 struct FormulaSetupView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var setup: FormulaSetup
     var body: some View {
         BakerSettingsSection {
             HStack {
                 Text("Local engine"); Spacer()
-                Picker("Local engine", selection: Binding(get: { setup.engine }, set: setup.select)) {
-                    ForEach(FormulaEngine.allCases, id: \.self) { Text($0.title).tag($0) }
-                }.labelsHidden().frame(width: 210, alignment: .trailing).disabled(setup.working)
+                BakerDropdown(title: "Local engine", selection: Binding(get: { setup.engine }, set: setup.select),
+                    choices: FormulaEngine.allCases.map { ($0.title, $0) })
+                    .frame(width: 210, alignment: .trailing).disabled(setup.working)
             }.frame(minHeight: 30)
             HStack {
                 Label(setup.ready ? "Ready on this Mac" : "Prepare formula recognition", systemImage: setup.ready ? "checkmark.circle.fill" : "arrow.down.circle")
-                    .font(BakerTypography.section).foregroundStyle(setup.ready ? BakerTheme.success : Color.primary)
+                    .font(BakerTypography.section).foregroundStyle(setup.ready ? interfaceStyle.palette.success : Color.primary)
                 Spacer()
                 if setup.working { Button("Cancel", action: setup.cancel) }
                 else if setup.ready {
-                    Menu("Manage Model") {
-                        Button("Repair Model", action: setup.prepare).disabled(!setup.runtimeAvailable)
-                        Button("Remove Model", role: .destructive, action: setup.remove)
-                    }.menuStyle(.borderlessButton).fixedSize().padding(.horizontal, 12).frame(height: 32)
-                        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
-                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(BakerTheme.border))
+                    BakerMenu("Manage Model") {
+                        BakerMenuItem("Repair Model", enabled: setup.runtimeAvailable, action: setup.prepare)
+                        BakerMenuItem("Remove Model", role: .destructive, action: setup.remove)
+                    }.fixedSize()
                 } else {
                     Button(setup.usesBundledModel ? "Prepare Included Model" : "Download · " + setup.downloadSize, action: setup.prepare)
                         .buttonStyle(BakerButtonStyle(prominent: true)).disabled(!setup.runtimeAvailable)

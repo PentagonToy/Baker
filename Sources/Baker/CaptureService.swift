@@ -4,6 +4,14 @@ import ScreenCaptureKit
 import SwiftUI
 
 enum CaptureSelection {
+    static func displayRect(frame: CGRect, visibleFrame: CGRect, includeMenuBar: Bool) -> CGRect {
+        let inset = frame.maxY - visibleFrame.maxY
+        // Only use the top inset. The Dock can occupy either side or the bottom.
+        let hasTopInset = !visibleFrame.isEmpty && inset > 0 && inset <= frame.height - 2
+        let top = !includeMenuBar && hasTopInset ? inset : 0
+        return CGRect(x: 0, y: top, width: frame.width, height: frame.height - top)
+    }
+
     static func pixelScale(filter: CGFloat, screen: CGFloat) -> CGFloat { max(filter, screen) }
     static func isValid(_ rect: CGRect) -> Bool {
         !rect.isNull && !rect.isInfinite && rect.width >= 2 && rect.height >= 2
@@ -86,10 +94,11 @@ final class CaptureService {
     private var frozenScreen: NSScreen?
 
     /// Resolve before any asynchronous work or window changes can move the pointer.
-    static func pointerDisplayRegion() -> CaptureRegion? {
+    static func pointerDisplayRegion(includeMenuBar: Bool = true) -> CaptureRegion? {
         let point = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? NSScreen.main else { return nil }
-        return CaptureRegion(screen: screen, rect: CGRect(origin: .zero, size: screen.frame.size))
+        let rect = CaptureSelection.displayRect(frame: screen.frame, visibleFrame: screen.visibleFrame, includeMenuBar: includeMenuBar)
+        return CaptureRegion(screen: screen, rect: rect)
     }
 
     static func scrollWindow(in region: CaptureRegion) -> ScrollCaptureWindow? {
@@ -325,6 +334,7 @@ private final class RegionSelector {
     }
     func begin(confirmsSelection: Bool = false) {
         prepare()
+        let interfaceStyle = BakerInterfaceStyle(saved: BakerPreferences()[PreferenceKeys.interfaceStyle])
         resolved = false; selectedRegion = nil; active = true
         for window in windows {
             // Keep the cached panel aligned to the full display, including portrait displays.
@@ -332,6 +342,7 @@ private final class RegionSelector {
                 window.setFrame(screen.frame, display: false)
             }
             if let view = window.contentView as? SelectionView {
+                view.interfaceStyle = interfaceStyle
                 view.confirmsSelection = confirmsSelection
                 view.resetSelection()
             }
@@ -369,6 +380,7 @@ private final class SelectionView: NSView {
     private var selection: CGRect?
     private var invalidSelection = false
     var confirmsSelection = false
+    var interfaceStyle = BakerInterfaceStyle.retro
     private var originalSelection: CGRect?
     private var resizeHandle: Int?
     private var controls: NSView?
@@ -452,7 +464,7 @@ private final class SelectionView: NSView {
     private func placeControls() {
         guard let selection, CaptureSelection.isValid(selection) else { return }
         if controls == nil {
-            let view = NSHostingView(rootView: ScrollSelectionControls(cancel: { [weak self] in self?.cancelSelection() }, start: { [weak self] in self?.confirmSelection() }))
+            let view = BakerHostingView(rootView: ScrollSelectionControls(cancel: { [weak self] in self?.cancelSelection() }, start: { [weak self] in self?.confirmSelection() }))
             addSubview(view); controls = view
         }
         let width: CGFloat = 228, height: CGFloat = 48
@@ -478,19 +490,50 @@ private final class SelectionView: NSView {
             if confirmsSelection { CaptureSelection.draw(selection) }
         }
         if start == nil && selection == nil {
-            let message = invalidSelection ? "Drag a larger area · Esc to cancel"
-                : confirmsSelection ? "Select the scrolling content · Esc to cancel" : "Drag to capture · Esc to cancel"
-            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 22, weight: .medium), .foregroundColor: NSColor.white]
-            let size = message.size(withAttributes: attributes)
-            let box = CGRect(x: (bounds.width - size.width) / 2 - 24, y: (bounds.height - size.height) / 2 - 16, width: size.width + 48, height: size.height + 32)
+            let title = invalidSelection ? "Drag a larger area" :
+                confirmsSelection ? "Select the scrolling content" : "Drag to capture"
+            drawHint(title)
+        }
+    }
+
+    private func drawHint(_ title: String) {
+        if interfaceStyle.isRetro {
+            let theme = interfaceStyle.palette
+            let heading = NSAttributedString(string: title, attributes: [
+                .font: NSFont.monospacedSystemFont(ofSize: 20, weight: .semibold),
+                .foregroundColor: NSColor(theme.ink)
+            ])
+            let shortcut = NSAttributedString(string: "Esc to cancel", attributes: [
+                .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .medium),
+                .foregroundColor: NSColor(theme.secondaryInk)
+            ])
+            let headingSize = heading.size(), shortcutSize = shortcut.size()
+            let size = CGSize(width: max(headingSize.width, shortcutSize.width) + 40,
+                              height: headingSize.height + shortcutSize.height + 30)
+            let box = CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
+                             width: size.width, height: size.height).integral
+            let scale = window?.backingScaleFactor ?? 1
+            let outline = NSBezierPath(rect: box.insetBy(dx: 0.5 / scale, dy: 0.5 / scale))
+            NSColor(theme.panelHeader).setFill(); outline.fill()
+            NSColor(theme.border).setStroke(); outline.lineWidth = 1 / scale; outline.stroke()
+            heading.draw(at: CGPoint(x: box.midX - headingSize.width / 2, y: box.maxY - headingSize.height - 12))
+            shortcut.draw(at: CGPoint(x: box.midX - shortcutSize.width / 2, y: box.minY + 11))
+        } else {
+            let message = NSAttributedString(string: title + " · Esc to cancel", attributes: [
+                .font: NSFont.systemFont(ofSize: 22, weight: .medium), .foregroundColor: NSColor.white
+            ])
+            let size = message.size()
+            let box = CGRect(x: bounds.midX - size.width / 2 - 24, y: bounds.midY - size.height / 2 - 16,
+                             width: size.width + 48, height: size.height + 32)
             NSColor(calibratedRed: 0.12, green: 0.15, blue: 0.18, alpha: 0.92).setFill()
             NSBezierPath(roundedRect: box, xRadius: 14, yRadius: 14).fill()
-            message.draw(at: CGPoint(x: box.minX + 24, y: box.minY + 16), withAttributes: attributes)
+            message.draw(at: CGPoint(x: box.minX + 24, y: box.minY + 16))
         }
     }
 }
 
 struct ScrollSelectionControls: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     let cancel: () -> Void
     let start: () -> Void
     var body: some View {
@@ -499,8 +542,8 @@ struct ScrollSelectionControls: View {
                 .help("Cancel capture").accessibilityLabel("Cancel capture").keyboardShortcut(.cancelAction)
             Button(action: start) { Text("Start Capture").frame(maxWidth: .infinity) }
                 .buttonStyle(BakerButtonStyle(prominent: true, expands: true)).keyboardShortcut(.defaultAction)
-        }.padding(8).buttonStyle(BakerButtonStyle()).foregroundStyle(BakerTheme.ink)
-            .background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(BakerTheme.border))
+        }.padding(8).buttonStyle(BakerButtonStyle()).foregroundStyle(interfaceStyle.palette.ink)
+            .background(interfaceStyle.palette.surface, in: interfaceStyle.shape(12))
+            .overlay(interfaceStyle.shape(12).strokeBorder(interfaceStyle.palette.border))
     }
 }

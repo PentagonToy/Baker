@@ -12,6 +12,7 @@ import ApplicationServices
 @MainActor private final class ScanPreviewState: ObservableObject { @Published var image: NSImage?; @Published var failed = false }
 
 struct ScanControls: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var session: ScanSession
     @StateObject private var state = ScanControlsState()
     var body: some View {
@@ -22,7 +23,7 @@ struct ScanControls: View {
                 Spacer()
                 Button { state.options.toggle() } label: { Image(systemName: "slider.horizontal.3") }
                     .buttonStyle(.plain).help("Auto turn options").accessibilityLabel("Scan options")
-                    .popover(isPresented: $state.options) { autoOptions }
+                    .bakerPopover(isPresented: $state.options) { autoOptions }
             }
             HStack(spacing: 8) {
                 if session.automaticSession {
@@ -37,8 +38,8 @@ struct ScanControls: View {
             }
             Text(session.message).font(BakerTypography.supporting).foregroundStyle(.secondary).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
-        }.padding(14).frame(width: 448, height: 126).background(BakerTheme.background, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(BakerTheme.border)).tint(BakerTheme.accent)
+        }.padding(14).frame(width: 448, height: 126).background(interfaceStyle.palette.background, in: interfaceStyle.shape(12))
+            .overlay(interfaceStyle.shape(12).strokeBorder(interfaceStyle.palette.border)).tint(interfaceStyle.palette.accent)
     }
     private var autoOptions: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -61,6 +62,7 @@ struct ScanControls: View {
 }
 
 struct ScanReview: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var session: ScanSession
     @StateObject private var state = ScanReviewState()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -71,9 +73,9 @@ struct ScanReview: View {
             HStack(spacing: 12) {
                 Label("Scan", systemImage: "doc.viewfinder").font(BakerTypography.section)
                 Text(session.pageCountLabel).foregroundStyle(.secondary).font(BakerTypography.supporting)
-                Menu {
-                    Button("Discard Scan…", role: .destructive) { state.confirmDiscard = true }
-                } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).fixedSize().disabled(session.working).accessibilityLabel("Scan actions")
+                BakerMenu {
+                    BakerMenuItem("Discard Scan…", role: .destructive) { state.confirmDiscard = true }
+                } label: { Image(systemName: "ellipsis") }.fixedSize().disabled(session.working).accessibilityLabel("Scan actions")
                 Spacer()
                 if !session.pages.isEmpty {
                     Button { session.continueCapture() } label: { Label("Add Pages", systemImage: "plus") }
@@ -90,13 +92,13 @@ struct ScanReview: View {
                 } else {
                     VStack(spacing: 12) {
                         Image(systemName: "doc.viewfinder").font(.system(size: 34)).foregroundStyle(.secondary)
-                        Text("No pages yet").font(BakerTypography.title)
+                        Text("No pages yet").font(interfaceStyle.title)
                         Text("Choose a reader window to add pages.").foregroundStyle(.secondary)
                         Button("Choose Window…") { session.chooseSource() }.buttonStyle(BakerButtonStyle(prominent: true))
                             .disabled(session.working)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-            }.background(BakerTheme.surface)
+            }.background(interfaceStyle.palette.surface)
             if !session.pages.isEmpty {
                 Divider()
                 HStack(spacing: 8) {
@@ -124,9 +126,9 @@ struct ScanReview: View {
                                     VStack(spacing: 5) {
                                         ScanPagePreview(draft: session.draft, page: page, maximum: 160).frame(width: 76, height: 72)
                                         Text("\(i + 1)").font(BakerTypography.supporting).foregroundStyle(.secondary)
-                                    }.padding(6).background(session.selected == page.id ? BakerTheme.accent.opacity(0.15) : .clear,
-                                        in: RoundedRectangle(cornerRadius: 8))
-                                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(session.selected == page.id ? BakerTheme.accent : .clear))
+                                    }.padding(6).background(session.selected == page.id ? interfaceStyle.palette.accent.opacity(0.15) : .clear,
+                                        in: interfaceStyle.shape(8))
+                                        .overlay(interfaceStyle.shape(8).strokeBorder(session.selected == page.id ? interfaceStyle.palette.accent : .clear))
                                 }.buttonStyle(.plain).accessibilityLabel("Page \(i + 1)")
                                     .accessibilityAddTraits(session.selected == page.id ? .isSelected : []).id(page.id)
                             }
@@ -142,13 +144,13 @@ struct ScanReview: View {
                     Spacer()
                     Button("Cancel Saving", action: session.cancelExport).buttonStyle(BakerButtonStyle())
                 } else {
-                    Toggle("Searchable text", isOn: $session.searchable).font(BakerTypography.supporting).disabled(session.working)
+                    Toggle("Searchable text", isOn: $session.searchable).toggleStyle(BakerToggleStyle()).font(BakerTypography.supporting).disabled(session.working)
                         .help("Use on-device text recognition while saving. The page images stay unchanged.")
                     Spacer()
                     Text(session.message).font(BakerTypography.supporting).foregroundStyle(.secondary).lineLimit(2)
                 }
             }.padding(16)
-        }.background(BakerTheme.background).tint(BakerTheme.accent)
+        }.background(interfaceStyle.palette.background).tint(interfaceStyle.palette.accent)
             .alert("Discard this scan?", isPresented: $state.confirmDiscard) {
                 Button("Keep Scan", role: .cancel) {}
                 Button("Discard", role: .destructive, action: session.discard)

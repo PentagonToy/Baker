@@ -16,7 +16,7 @@ struct OCRLanguageSettings: View {
                     let selected = selection.contains(code)
                     Toggle(isOn: Binding(get: { selection.contains(code) }, set: { setLanguage(code, $0) })) {
                         Text(name).fixedSize(horizontal: false, vertical: true)
-                    }.toggleStyle(.checkbox).frame(minHeight: 24)
+                    }.toggleStyle(BakerToggleStyle()).frame(minHeight: 24)
                         .disabled((!selected && selection.count >= OCRLanguages.maximumActive) || (selected && selection.count == 1))
                 }
             }

@@ -23,6 +23,7 @@ final class ScreenRecordingPermission: ObservableObject {
 }
 
 struct ScreenRecordingPermissionView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var permission: ScreenRecordingPermission
     let busy: Bool
     let reopen: () -> Void
@@ -30,7 +31,7 @@ struct ScreenRecordingPermissionView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label(permission.allowed ? "Access allowed" : "Access needed", systemImage: permission.allowed ? "checkmark.circle.fill" : "lock.rectangle")
-                    .foregroundStyle(permission.allowed ? BakerTheme.success : Color.primary)
+                    .foregroundStyle(permission.allowed ? interfaceStyle.palette.success : Color.primary)
                 Spacer()
                 Button("System Settings…") { permission.openSettings() }
             }

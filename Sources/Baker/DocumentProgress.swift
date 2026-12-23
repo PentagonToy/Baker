@@ -43,46 +43,23 @@ struct DocumentProgress {
     }
 }
 
-@MainActor enum BakerTheme {
-    private static func colour(_ light: UInt32, dark: UInt32, highLight: UInt32? = nil, highDark: UInt32? = nil) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let highContrast = [.accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
-                                .accessibilityHighContrastVibrantLight, .accessibilityHighContrastVibrantDark].contains(appearance.name)
-                || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-            let darkAppearance = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let value = darkAppearance ? (highContrast ? highDark ?? dark : dark) : (highContrast ? highLight ?? light : light)
-            return NSColor(srgbRed: CGFloat((value >> 16) & 255) / 255, green: CGFloat((value >> 8) & 255) / 255,
-                           blue: CGFloat(value & 255) / 255, alpha: 1)
-        })
-    }
-    // Banner neutrals and wheat gold; surfaces and light-mode ink are contrast-adjusted derivatives.
-    static let background = colour(0xECEEF1, dark: 0x1F2429)
-    static let sidebar = colour(0xE2E6EB, dark: 0x1A1F24)
-    static let surface = colour(0xF8F9FB, dark: 0x282F36)
-    static let ink = colour(0x262C33, dark: 0xE8EBEE)
-    static let secondaryInk = colour(0x545E69, dark: 0xADB7C2, highLight: 0x3E4650, highDark: 0xD4DBE3)
-    static let border = colour(0xD1D7DF, dark: 0x414A55, highLight: 0x8F9BAA, highDark: 0x8C98A6)
-    static let accent = colour(0x8B581F, dark: 0xEDBA68, highLight: 0x704315, highDark: 0xFFE9BE)
-    static let success = accent
-    static let paper = Color.white
-    static let selectionForeground = colour(0xFFFFFF, dark: 0x1F2429)
-}
 
 struct DocumentProgressView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     let progress: DocumentProgress
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             ProgressView(value: progress.fraction)
                 .progressViewStyle(.linear)
                 .controlSize(.small)
-                .tint(BakerTheme.accent)
+                .tint(interfaceStyle.palette.accent)
                 .accessibilityLabel("PDF conversion progress")
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 let timing = progress.timing()
                 let detail = progress.fraction.map { fraction in
                     "\(Int(fraction * 100))% · \(progress.completed)/\(progress.total) pages · \(timing)"
                 } ?? timing
-                Text(detail).font(BakerTypography.supporting.monospacedDigit()).foregroundStyle(BakerTheme.secondaryInk)
+                Text(detail).font(BakerTypography.supporting.monospacedDigit()).foregroundStyle(interfaceStyle.palette.secondaryInk)
             }
         }
     }
@@ -90,6 +67,7 @@ struct DocumentProgressView: View {
 
 /// A quiet, consistent indicator of the engine used for this result.
 struct RecognitionProviderLabel: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     let provider: String
     var body: some View {
         HStack(spacing: 5) {
@@ -97,11 +75,11 @@ struct RecognitionProviderLabel: View {
                 .font(.system(size: 12, weight: .medium)).frame(width: 14, height: 14).accessibilityHidden(true)
             Text(provider)
         }
-            .font(BakerTypography.supporting.weight(.semibold)).foregroundStyle(BakerTheme.success)
+            .font(BakerTypography.supporting.weight(.semibold)).foregroundStyle(interfaceStyle.palette.success)
             .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(BakerTheme.success.opacity(0.10), in: Capsule())
-            .background(BakerTheme.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(BakerTheme.success.opacity(0.22)))
+            .background(interfaceStyle.palette.success.opacity(0.10), in: interfaceStyle.shape(16))
+            .background(interfaceStyle.palette.surface, in: interfaceStyle.shape(16))
+            .overlay(interfaceStyle.shape(16).strokeBorder(interfaceStyle.palette.success.opacity(0.22)))
             .lineLimit(1).fixedSize().accessibilityElement(children: .combine)
     }
 }

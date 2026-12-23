@@ -13,6 +13,7 @@ enum WebImportCandidate {
 }
 
 struct WebImportView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     let add: (WebImportCandidate) -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
@@ -32,21 +33,21 @@ struct WebImportView: View {
                 importControls
             }
         }
-        .font(BakerTypography.body)
+        .font(interfaceStyle.bodyFont)
         .buttonStyle(BakerButtonStyle())
         .padding(22)
         .frame(width: browser == nil ? 460 : 690)
-        .background(BakerTheme.background)
-        .foregroundStyle(BakerTheme.ink)
+        .background(interfaceStyle.palette.background)
+        .foregroundStyle(interfaceStyle.palette.ink)
         .onDisappear { job?.cancel(); browser?.close() }
     }
 
     private var importControls: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Import Web Content").font(BakerTypography.title)
+            Text("Import Web Content").font(interfaceStyle.title)
             HStack(spacing: 8) {
                 TextField("Paste a web link", text: $address)
-                    .textFieldStyle(.roundedBorder)
+                    .bakerField()
                     .focused($linkFocused)
                     .onChange(of: address) {
                         candidate = nil
@@ -63,7 +64,7 @@ struct WebImportView: View {
                 HStack(spacing: 8) {
                     if job != nil { ProgressView().controlSize(.small) }
                     Text(job != nil ? "Opening link…" : (message.isEmpty ? candidate?.name ?? "" : message))
-                        .font(BakerTypography.supporting).foregroundStyle(.secondary).lineLimit(3)
+                        .font(interfaceStyle.supportingFont).foregroundStyle(.secondary).lineLimit(3)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -163,6 +164,7 @@ struct WebImportView: View {
 }
 
 private struct WebImportBrowserPane: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var browser: WebImportBrowser
     let busy: Bool
     let error: String
@@ -186,7 +188,7 @@ private struct WebImportBrowserPane: View {
                 }
                 .accessibilityLabel("Reload")
                 .disabled(busy || browser.downloading)
-                Text(browser.origin).font(BakerTypography.supporting).lineLimit(1).truncationMode(.middle)
+                Text(browser.origin).font(interfaceStyle.supportingFont).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 Button {
                     enteringAddress.toggle()
@@ -217,16 +219,16 @@ private struct WebImportBrowserPane: View {
                         if browser.downloading { ProgressView().controlSize(.small) }
                         else { Image(systemName: "doc.richtext").font(.title2) }
                         Text(browser.pdf?.url.lastPathComponent ?? "Downloading PDF…")
-                            .font(BakerTypography.section).lineLimit(2)
+                            .font(interfaceStyle.sectionFont).lineLimit(2)
                     }
                     .padding(24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(BakerTheme.surface)
+                    .background(interfaceStyle.palette.surface)
                 }
             }
             .frame(height: 380)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(BakerTheme.border))
+            .clipShape(interfaceStyle.shape(8))
+            .overlay(interfaceStyle.shape(8).strokeBorder(interfaceStyle.palette.border))
 
             HStack(spacing: 8) {
                 Button("Back to Import", action: back).disabled(busy)
@@ -239,7 +241,7 @@ private struct WebImportBrowserPane: View {
                     .disabled(busy || (browser.pdf == nil && !browser.canUsePage))
             }
             Text(status)
-                .font(BakerTypography.supporting)
+                .font(interfaceStyle.supportingFont)
                 .foregroundStyle(.secondary)
         }
     }

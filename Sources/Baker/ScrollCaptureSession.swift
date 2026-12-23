@@ -285,8 +285,10 @@ final class ScrollCaptureSession: ObservableObject {
         }
     }
 
+    var canFinish: Bool { state == .capturing && count > 0 && finishRequestedAt == nil && !cancelled }
+
     func finish() {
-        guard state == .capturing, count > 0, finishRequestedAt == nil else { return }
+        guard canFinish else { return }
         autoSetupTask?.cancel(); autoSetupTask = nil
         autoScrolling = false; autoTarget = nil; state = .finishing; caption = "Saving…"
         finishRequestedAt = ProcessInfo.processInfo.systemUptime
@@ -432,7 +434,7 @@ final class ScrollCaptureSession: ObservableObject {
         outline.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         let border = NSView()
         border.wantsLayer = true; border.layer?.borderWidth = 2
-        border.layer?.borderColor = NSColor(BakerTheme.accent).cgColor
+        border.layer?.borderColor = NSColor(BakerInterfaceStyle(saved: BakerPreferences()[PreferenceKeys.interfaceStyle]).palette.accent).cgColor
         outline.contentView = border; outline.orderFrontRegardless(); self.outline = outline
         let previewSize = CGSize(width: 136, height: 208)
         let left = selected.minX - previewSize.width - 12
@@ -443,17 +445,18 @@ final class ScrollCaptureSession: ObservableObject {
         preview.isReleasedWhenClosed = false; preview.isOpaque = false; preview.backgroundColor = .clear
         preview.level = .floating; preview.hidesOnDeactivate = false; preview.hasShadow = true; preview.ignoresMouseEvents = true
         preview.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        preview.contentView = NSHostingView(rootView: ScrollCapturePreview(session: self))
+        preview.contentView = BakerHostingView(rootView: ScrollCapturePreview(session: self))
         preview.orderFrontRegardless(); previewPanel = preview
     }
 }
 
 @MainActor
-private final class ScrollHostingView<Content: View>: NSHostingView<Content> {
+private final class ScrollHostingView<Content: View>: BakerHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 struct ScrollControls: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var session: ScrollCaptureSession
     var body: some View {
         HStack(spacing: 8) {
@@ -472,13 +475,14 @@ struct ScrollControls: View {
             Button(action: session.finish) { Text("Done").frame(width: 44) }
                 .buttonStyle(BakerButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
                 .disabled(session.count == 0 || session.state != .capturing)
-        }.padding(10).frame(height: 52).buttonStyle(BakerButtonStyle()).foregroundStyle(BakerTheme.ink)
-            .background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(BakerTheme.border))
+        }.padding(10).frame(height: 52).buttonStyle(BakerButtonStyle()).foregroundStyle(interfaceStyle.palette.ink)
+            .background(interfaceStyle.palette.surface, in: interfaceStyle.shape(12))
+            .overlay(interfaceStyle.shape(12).strokeBorder(interfaceStyle.palette.border))
     }
 }
 
 private struct ScrollCapturePreview: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var session: ScrollCaptureSession
     var body: some View {
         Group {
@@ -487,7 +491,7 @@ private struct ScrollCapturePreview: View {
                     .accessibilityLabel("Complete scrolling capture overview")
             } else { ProgressView().controlSize(.small) }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(BakerTheme.border))
+            .background(interfaceStyle.palette.surface, in: interfaceStyle.shape(10))
+            .overlay(interfaceStyle.shape(10).strokeBorder(interfaceStyle.palette.border))
     }
 }

@@ -178,6 +178,7 @@ final class CaptureEditorState: ObservableObject {
     }
 }
 struct CaptureEditorView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var state: CaptureEditorState
     let done: () -> Void
     let cancel: () -> Void
@@ -188,26 +189,26 @@ struct CaptureEditorView: View {
                     ForEach(CaptureEditTool.allCases, id: \.self) { tool in
                         Button { state.tool = tool } label: {
                             Image(systemName: tool.symbol).frame(width: 30, height: 28)
-                                .foregroundStyle(state.tool == tool ? BakerTheme.accent : Color.primary)
-                                .background(state.tool == tool ? BakerTheme.accent.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 7))
+                                .foregroundStyle(state.tool == tool ? interfaceStyle.palette.accent : Color.primary)
+                                .background(state.tool == tool ? interfaceStyle.palette.accent.opacity(0.16) : .clear, in: interfaceStyle.shape(7))
                         }.buttonStyle(.plain).help(tool.rawValue).accessibilityLabel(tool.rawValue)
                     }
-                }.padding(3).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 10)).disabled(!state.canDraw)
+                }.padding(3).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(10)).disabled(!state.canDraw)
                 Button(action: state.mask) { Label("Mask", systemImage: "rectangle.fill") }
                     .help("White, opaque rectangle for covering content").disabled(!state.canDraw)
                 Divider().frame(height: 22)
                 Button { state.showingPalette.toggle() } label: {
                     HStack(spacing: 4) {
-                        Circle().fill(state.colour).overlay(Circle().strokeBorder(.primary.opacity(0.25))).frame(width: 19, height: 19)
+                        interfaceStyle.shape(16).fill(state.colour).overlay(interfaceStyle.shape(16).strokeBorder(.primary.opacity(0.25))).frame(width: 19, height: 19)
                         Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
                     }.frame(height: 24)
                 }.buttonStyle(.plain).help("\(state.selectedColour.name) · \(state.selectedColour.rawValue)")
                     .accessibilityLabel("Colour: " + state.selectedColour.name)
-                    .popover(isPresented: $state.showingPalette, arrowEdge: .bottom) { CapturePaletteView(state: state) }.disabled(!state.canDraw)
-                Picker("Stroke width", selection: $state.width) {
-                    ForEach([2.0, 4.0, 8.0], id: \.self) { Text("\(Int($0)) px").tag($0) }
-                }.frame(width: 72).labelsHidden().disabled(!state.canDraw || state.tool == .crop)
-                Toggle("Fill", isOn: $state.filled).toggleStyle(.button).disabled(!state.canDraw || !state.isShape)
+                    .bakerPopover(isPresented: $state.showingPalette, arrowEdge: .bottom) { CapturePaletteView(state: state) }.disabled(!state.canDraw)
+                BakerDropdown(title: "Stroke width", selection: $state.width,
+                    choices: [2.0, 4.0, 8.0].map { ("\(Int($0)) px", $0) })
+                    .disabled(!state.canDraw || state.tool == .crop)
+                Toggle("Fill", isOn: $state.filled).toggleStyle(BakerToggleStyle()).disabled(!state.canDraw || !state.isShape)
                     .help("Opaque fill covers the pixels beneath a rectangle or ellipse")
                 Spacer(minLength: 2)
                 Button(action: state.undo) { Image(systemName: "arrow.uturn.backward") }
@@ -218,16 +219,16 @@ struct CaptureEditorView: View {
                     .disabled(!state.canReset).help("Reset edits").accessibilityLabel("Reset edits")
                 Divider().frame(height: 22)
                 Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
-                Button(state.saving ? "Saving…" : "Done", action: done).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-            }.controlSize(.small).padding(10).disabled(state.saving || state.processing).font(BakerTypography.body).tint(BakerTheme.accent)
+                Button(state.saving ? "Saving…" : "Done", action: done).buttonStyle(BakerButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
+            }.buttonStyle(BakerButtonStyle()).controlSize(.small).padding(10).disabled(state.saving || state.processing).font(BakerTypography.body).tint(interfaceStyle.palette.accent)
             HStack(spacing: 14) {
-                Menu {
-                    Button("Paper & Slides") { state.removeBackground(.paper) }
-                    Button("Photo Cutout") { state.removeBackground(.subject) }
+                BakerMenu {
+                    BakerMenuItem("Paper & Slides") { state.removeBackground(.paper) }
+                    BakerMenuItem("Photo Cutout") { state.removeBackground(.subject) }
                 } label: { Label("Remove Background", systemImage: "person.crop.rectangle") }.disabled(!state.canDraw)
-                Menu {
-                    Button("Colour") { state.vectorise(.colour) }
-                    Button("Black & White") { state.vectorise(.monochrome) }
+                BakerMenu {
+                    BakerMenuItem("Colour") { state.vectorise(.colour) }
+                    BakerMenuItem("Black & White") { state.vectorise(.monochrome) }
                 } label: { Label("Vectorise", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }.disabled(!state.canDraw)
                 Spacer()
                 if state.processing {
@@ -237,13 +238,14 @@ struct CaptureEditorView: View {
                         .keyboardShortcut(.cancelAction).disabled(state.cancellingProcessing)
                 } else if state.vector != nil { Text("SVG · Undo to return to the image").foregroundStyle(.secondary) }
             }.font(BakerTypography.body).padding(.horizontal, 12).padding(.bottom, 10).disabled(state.saving)
-            if state.tool == .text && state.canDraw { TextField("Text, then click the image", text: $state.text).textFieldStyle(.roundedBorder).padding(.horizontal, 16).padding(.bottom, 8) }
-            CaptureCanvas(state: state).background(BakerTheme.sidebar)
+            if state.tool == .text && state.canDraw { TextField("Text, then click the image", text: $state.text).bakerField().padding(.horizontal, 16).padding(.bottom, 8) }
+            CaptureCanvas(state: state).background(interfaceStyle.palette.sidebar)
             HStack { Text("\(Int(state.pixelSize.width)) × \(Int(state.pixelSize.height))"); Spacer(); Text(state.error ?? (state.vector == nil ? "Done replaces this capture with the edited PNG." : "Done replaces this capture with SVG only.")) }.font(BakerTypography.supporting).foregroundStyle(state.error == nil ? .secondary : Color.red).padding(10)
-        }.frame(minWidth: 850, minHeight: 500).background(BakerTheme.background)
+        }.frame(minWidth: 850, minHeight: 500).background(interfaceStyle.palette.background)
     }
 }
 private struct CapturePaletteView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var state: CaptureEditorState
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -258,12 +260,12 @@ private struct CapturePaletteView: View {
                 Text(state.selectedColour.rawValue).font(.system(size: 13, design: .monospaced)).foregroundStyle(.secondary)
                 Text("White is added for masking.").font(BakerTypography.supporting).foregroundStyle(.secondary)
             }
-        }.padding(16).background(BakerTheme.surface)
+        }.padding(16).background(interfaceStyle.palette.surface)
     }
     private func swatch(_ colour: CaptureColour) -> some View {
             Button { state.selectedColour = colour; state.showingPalette = false } label: {
-                Circle().fill(colour.colour).frame(width: 30, height: 30)
-                    .overlay(Circle().strokeBorder(.primary.opacity(0.2)))
+                interfaceStyle.shape(16).fill(colour.colour).frame(width: 30, height: 30)
+                    .overlay(interfaceStyle.shape(16).strokeBorder(.primary.opacity(0.2)))
                     .overlay {
                         if state.selectedColour == colour {
                             Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(colour.checkColour)

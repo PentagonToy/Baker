@@ -218,7 +218,8 @@ enum OCRPluginJob: String, CaseIterable {
                        let object = try? JSONSerialization.jsonObject(with: data) as? [String: String],
                        let raw = object["url"], let url = PluginSetupWindow.localURL(raw) {
                         guard let self, !Task.isCancelled else { return }
-                        setupWindow = PluginSetupWindow(url: url, cancel: { [weak self] in self?.cancel() })
+                        let retro = defaults.string(forKey: PreferenceKeys.interfaceStyle.name) != "modern"
+                        setupWindow = PluginSetupWindow(url: url, retro: retro, cancel: { [weak self] in self?.cancel() })
                         setupWindow?.show(); return
                     }
                     do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
@@ -250,6 +251,7 @@ enum OCRPluginJob: String, CaseIterable {
     @Published var keyMessage = ""
 }
 struct OCRPluginSettings: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var plugins: OCRPlugins
     let busy: Bool
     @StateObject private var state = PluginSettingsState()
@@ -272,10 +274,10 @@ struct OCRPluginSettings: View {
                         }
                     }
                     Text("Each job has its own priority. Baker handles unsupported jobs and failures.")
-                        .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                        .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
                     if entry.manifest.configuration != true {
                         HStack {
-                            SecureField("API key (optional)", text: $state.apiKey).textFieldStyle(.roundedBorder)
+                            SecureField("API key (optional)", text: $state.apiKey).bakerField()
                             Button("Save Key") {
                                 do { try PluginSecret.save(state.apiKey, id: entry.id); state.apiKey = ""; state.keyMessage = "Key saved in Keychain." }
                                 catch { state.keyMessage = "Could not save the key. Try again." }
@@ -289,14 +291,14 @@ struct OCRPluginSettings: View {
                             Button("Test Connection", action: plugins.test)
                         }
                         Spacer()
-                        Menu("Manage Plugin") {
-                            if entry.manifest.configuration == true { Button("Test Connection", action: plugins.test) }
-                            Button(entry.manifest.configuration == true ? "Clear Credentials" : "Clear Key") {
+                        BakerMenu("Manage Plugin") {
+                            if entry.manifest.configuration == true { BakerMenuItem("Test Connection", action: plugins.test) }
+                            BakerMenuItem(entry.manifest.configuration == true ? "Clear Credentials" : "Clear Key") {
                                 do { try PluginSecret.save("", id: entry.id); state.keyMessage = "Saved credentials cleared." }
                                 catch { state.keyMessage = "Could not remove saved credentials." }
                             }
-                            Divider()
-                            Button("Remove Plugin…", role: .destructive) { state.confirmRemoval = true }
+                            BakerMenuItem.separator
+                            BakerMenuItem("Remove Plugin…", role: .destructive) { state.confirmRemoval = true }
                         }.fixedSize()
                     }
                     let usage = plugins.counts[entry.id] ?? OCRPlugins.Counts()
@@ -304,14 +306,14 @@ struct OCRPluginSettings: View {
                     HStack {
                         Text("Usage").font(BakerTypography.section)
                         Spacer()
-                        Text("Since " + usage.since.formatted(date: .abbreviated, time: .omitted)).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                        Text("Since " + usage.since.formatted(date: .abbreviated, time: .omitted)).font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
                         Button("Reset…") { state.confirmReset = true }
                     }
                     Text("\(usage.images) images · \(usage.documents) PDFs · \(usage.pages) pages")
-                    Text("Counts jobs completed in Baker.").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                    Text("Counts jobs completed in Baker.").font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
                 } else {
                     Text("Add one OCR plugin. It can use its own runtime or an online API.")
-                        .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                        .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
                     Button(action: plugins.add) { Label("Add Plugin ZIP…", systemImage: "plus") }
                         .buttonStyle(BakerButtonStyle(prominent: true))
                 }
@@ -321,14 +323,14 @@ struct OCRPluginSettings: View {
                     Link("Developer Guide", destination: URL(string: "https://pentagontoy.github.io/Baker/help/plugins/#make-a-plugin")!)
                 }
                 Text("Third-party plugins follow their own terms and privacy policies. You are responsible for permissions, costs and use.")
-                    .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
-                if !plugins.message.isEmpty { Text(plugins.message).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk) }
-                if !state.keyMessage.isEmpty { Text(state.keyMessage).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk) }
+                    .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                if !plugins.message.isEmpty { Text(plugins.message).font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk) }
+                if !state.keyMessage.isEmpty { Text(state.keyMessage).font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk) }
             }.disabled(busy || plugins.running || plugins.configuring)
             if plugins.configuring {
                 HStack {
                     ProgressView().controlSize(.small)
-                    Text("Waiting for plugin setup…").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                    Text("Waiting for plugin setup…").font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
                     Spacer()
                     Button("Cancel Setup", action: plugins.cancel)
                 }
@@ -337,7 +339,7 @@ struct OCRPluginSettings: View {
             Button("Cancel", role: .cancel) {}
             Button("Reset Usage", role: .destructive) { if let entry = plugins.entries.first { plugins.resetUsage(entry.id) } }
         } message: { Text("Clear this plugin’s Baker counts and start again today. Provider billing and saved results remain.") }
-        .confirmationDialog("Remove this plugin?", isPresented: $state.confirmRemoval) {
+        .bakerConfirmation("Remove this plugin?", isPresented: $state.confirmRemoval) {
             Button("Remove Plugin", role: .destructive, action: plugins.forget)
         } message: { Text("Baker removes the registration and saved credentials. Plugin files and usage stay on this Mac.") }
         .onChange(of: plugins.entries.map(\.id)) { _, _ in state.apiKey = ""; state.keyMessage = "" }

@@ -86,4 +86,4 @@ Copyright © 2026 PentagonToy. Baker’s source uses [GNU AGPL version 3](LICENS
 
 ## Agent CLI
 
-Baker includes a [JSON CLI](docs/help/cli.md) for local capture, recording, OCR, history and PDF conversion.
+Baker includes a CLI for capture, recording, OCR, history, and PDF conversion. Run `baker --help` for commands and `baker pdf --help` for conversion options. Scripts can read the JSON reply or request one value with `--field`. See the [CLI guide](docs/help/cli.md).

@@ -22,6 +22,10 @@ public enum LatexWhitespace {
             var depth = 0
             while index < input.count {
                 if depth == 0 && starts(close, at: index) { break }
+                if starts(#"\verb"#, at: index), let end = verbatimEnd(input, after: index + 5) {
+                    index = end
+                    continue
+                }
                 if input[index] == "%" {
                     while index < input.count && !input[index].isNewline { index += 1 }
                     continue
@@ -36,11 +40,18 @@ public enum LatexWhitespace {
             var row = String(input[start..<index])
             guard !row.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return source }
             index += close.count
-            let annotationStart = index
-            while index < input.count && !pairs.contains(where: { starts($0.0, at: index) }) { index += 1 }
-            let annotation = String(input[annotationStart..<index]).trimmingCharacters(in: .whitespacesAndNewlines)
-            // Only literal annotations are understood outside maths. Preserve other TeX as-is.
-            guard !annotation.contains("\\") else { return source }
+            // Outside maths only literal annotations and escaped punctuation are understood.
+            var annotation = ""
+            let escapedPunctuation = "{}$#%&_"
+            while index < input.count && !pairs.contains(where: { starts($0.0, at: index) }) {
+                if input[index] == "\\" {
+                    guard index + 1 < input.count, escapedPunctuation.contains(input[index + 1]) else { return source }
+                    index += 1
+                }
+                annotation.append(input[index])
+                index += 1
+            }
+            annotation = annotation.trimmingCharacters(in: .whitespacesAndNewlines)
             if !annotation.isEmpty {
                 var escaped = ""
                 for character in annotation {
@@ -58,6 +69,35 @@ public enum LatexWhitespace {
         guard !rows.isEmpty else { return source }
         return rows.count == 1 ? rows[0] : #"\begin{gathered}"# + rows.joined(separator: "\n\\\\\n") + #"\end{gathered}"#
     }
+    /// OCR can return a complete Markdown code fence around one equation.
+    public static func previewBody(_ source: String) -> String {
+        let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lines = trimmed.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let fence = "```"
+        let languages = [fence, fence + "latex", fence + "tex", fence + "math"]
+        if lines.count >= 3, let first = lines.first, let last = lines.last,
+           languages.contains(first.trimmingCharacters(in: .whitespaces).lowercased()),
+           last.trimmingCharacters(in: .whitespaces) == fence,
+           !lines.dropFirst().dropLast().contains(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix(fence) }) {
+            return mathBody(lines.dropFirst().dropLast().joined(separator: "\n"))
+        }
+        return mathBody(source)
+    }
+
+    private static func verbatimEnd(_ input: [Character], after command: Int) -> Int? {
+        var index = command
+        if index < input.count, input[index] == "*" { index += 1 }
+        guard index < input.count, !input[index].isWhitespace,
+              !(input[index].isASCII && input[index].isLetter) else { return nil }
+        let delimiter = input[index]
+        index += 1
+        while index < input.count && !input[index].isNewline {
+            if input[index] == delimiter { return index + 1 }
+            index += 1
+        }
+        return nil
+    }
+
     public static let standardOperators: Set<String> = ["sin", "cos", "tan", "cot", "sec", "csc", "sinh", "cosh", "tanh", "coth", "arcsin", "arccos", "arctan", "log", "ln", "lg", "exp", "lim", "liminf", "limsup", "injlim", "projlim", "sup", "inf", "max", "min", "det", "gcd", "arg", "deg", "dim", "hom", "ker", "Pr"]
     public static func operatorText(_ name: String) -> String {
         ["liminf": "lim inf", "limsup": "lim sup", "injlim": "inj lim", "projlim": "proj lim"][name] ?? name
@@ -65,7 +105,10 @@ public enum LatexWhitespace {
     public static func compact(_ source: String) -> String {
         let input = Array(source.trimmingCharacters(in: .whitespacesAndNewlines))
         guard input.count <= 100_000 else { return source }
-        let textCommands: Set<String> = ["text", "textrm", "textnormal", "textbf", "textit", "mbox", "hbox", "operatorname", "ce", "ch", "chemfig"]
+        let textCommands: Set<String> = [
+            "text", "textnormal", "textrm", "textsf", "texttt", "textmd", "textbf", "textup", "textit", "textsc", "textsl",
+            "emph", "mbox", "hbox", "operatorname", "ce", "pu", "ch", "chemfig"
+        ]
         func letter(_ c: Character) -> Bool { c.isASCII && c.isLetter }
         var output = "", i = 0, control = false, textGroup = false, operatorGroup = false
         while i < input.count {
@@ -104,8 +147,16 @@ public enum LatexWhitespace {
                 if letter(input[i]) {
                     let start = i
                     while i < input.count, letter(input[i]) { output.append(input[i]); i += 1 }
-                    control = true; textGroup = textCommands.contains(String(input[start..<i]))
-                    operatorGroup = String(input[start..<i]) == "operatorname"
+                    let name = String(input[start..<i])
+                    if name == "verb", let end = verbatimEnd(input, after: i) {
+                        output += String(input[i..<end])
+                        i = end
+                        control = false
+                    } else {
+                        control = true
+                        textGroup = textCommands.contains(name)
+                        operatorGroup = name == "operatorname"
+                    }
                 } else { output.append(input[i]); i += 1; control = false }
                 continue
             }

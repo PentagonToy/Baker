@@ -18,7 +18,7 @@ tools = out/'ImageTools'
 if not tools.exists():
     stage(tools)
 parts = [ROOT/'Sources/BakerCore'/name for name in ['BakerError.swift', 'CaptureRetention.swift', 'CaptureArchive.swift', 'CaptureSVG.swift', 'PaperBackground.swift', 'ImageBackgroundRemoval.swift', 'ImageVectoriser.swift', 'LocalProcess.swift', 'OCRLanguages.swift', 'ImageClipboard.swift', 'MathClipboard.swift', 'FormulaArchive.swift', 'RecordingArchive.swift']]
-parts += [ROOT/'Sources/Baker'/name for name in ['Preferences.swift', 'Typography.swift', 'CapturePalette.swift', 'ClipboardCoordinator.swift', 'CaptureStore.swift']]
+parts += [ROOT/'Sources/Baker'/name for name in ['Preferences.swift', 'PreferenceBindings.swift', 'Typography.swift', 'BakerTheme.swift', 'CapturePalette.swift', 'ClipboardCoordinator.swift', 'CaptureStore.swift']]
 source = '\n'.join(f.read_text().replace('import BakerCore\n', '').replace('Bundle.module', 'Bundle.main') for f in parts)
 editor = (ROOT/'Sources/Baker/CaptureEditor.swift').read_text()
 source += editor[:editor.index('struct CaptureEditorView:')].replace('import BakerCore\n', '')

@@ -34,9 +34,39 @@ Task { @MainActor in
         ("delimited", #"$$\frac{a}{b}+\sqrt{x}$$"#),
         ("delimited-derivatives", #"\(\bar{w}_6=\frac{\partial f}{\partial w_6}=1\) (seed)"# + "\n" + #"\(\bar{w}_5=\bar{w}_6\cdot\frac{\partial w_6}{\partial w_5}=1\)"#),
         ("delimited-label", #"\[x=1\] (seed_1 & 50%)"#),
+        ("ocr-small-caps", #"\textsc{x}+\textsc{2}=5"#),
+        ("ocr-fenced", "```latex\n" + #"\frac{a}{b}"# + "\n```"),
+        ("ocr-slanted", #"\textsl{reaction rate} \quad \textsf{initial condition}"#),
+        ("ocr-aligned-star", #"\begin{aligned*}x&=1\\y&=2\end{aligned*}"#),
+        ("ocr-escaped-annotation", #"$x=1$ (cost \$3, 5\%)"#),
+        ("local-label", #"x=1\label{eq:test}"#),
+        ("macro-shadows-katex-shorthand", #"\newcommand{\R}{\mathbf{R}}\R^2"#),
+        ("physical-unit", #"\pu{1.23e-4 mol/L}"#),
+        ("compound-unit", #"\pu{mPa s}+\pu{kg m/s2}"#),
+        ("reaction-conditions", #"\ce{2H2O ->[electrolysis] 2H2 ^ + O2 ^}"#),
+        ("reaction-phases", #"\ce{Ag+(aq) + Cl-(aq) -> AgCl(s) v}"#),
+        ("redox", #"\ce{MnO4- + 8H+ + 5e- -> Mn^2+ + 4H2O}"#),
+        ("coordination", #"\ce{[Fe(CN)6]^4-}"#),
+        ("chemical-bonds", #"\ce{H3C-CH=CH-CH3}"#),
+        ("chemical-radical", #"\ce{^.OH + H^. -> H2O}"#),
+        ("isotope-decay", #"\ce{^{238}_{92}U -> ^{234}_{90}Th + ^{4}_{2}He}"#),
+        ("unicode-chemistry", #"\ce{N₂ + 3 H₂ ⇌ 2 NH₃}"#),
+        ("unicode-math", "x²−y²≤α"),
+        ("unicode-text", #"\text{반응 속도 / 截面 / löslig}"#),
+        ("quantum", #"\braket{\phi|\psi}+A^\dagger"#),
+        ("nested-delimiters", #"\left\lVert\frac{\langle A\rangle}{\sqrt{1+\sum_{j=0}^n j}}\right\rVert"#),
+        ("large-matrix", #"\begin{bmatrix}"# + Array(repeating: Array(repeating: #"\frac{x}{y}"#, count: 10).joined(separator: "&"), count: 8).joined(separator: #"\\"#) + #"\end{bmatrix}"#),
+        ("wide-equation", Array(repeating: #"\frac{x^2}{y_0}"#, count: 44).joined(separator: "+")),
+        ("ocr-verbatim", #"\(\verb|rate  %  constant|\)"#),
         ("safe-text", #"\text{<script>alert(1)</script>}"#)
     ]
     fixtures += LatexWhitespace.standardOperators.sorted().map { ("operator-" + $0, "\\" + $0 + " x") }
+    check(LatexWhitespace.compact(#"\pu{mPa s} + \textsc{rate constant} + \texttt{reaction time}"#) ==
+          #"\pu{mPa s}+\textsc{rate constant}+\texttt{reaction time}"#, "Units and font commands preserve significant spaces")
+    check(LatexWhitespace.compact(LatexWhitespace.previewBody(#"\(\verb|rate  %  constant|\)"#)) ==
+          #"\verb|rate  %  constant|"#, "Verbatim text keeps whitespace and literal comment characters")
+    check(LatexWhitespace.previewBody("```latex\n" + #"\(x=1\)"# + "\n```") == "x=1", "Complete OCR fence is removed for the preview")
+    check(LatexWhitespace.previewBody("```latex\nx=1") == "```latex\nx=1", "Partial OCR fence is preserved")
     check(LatexWhitespace.mathBody(#"\(x=1\) \(y=2\)"#) == "\\begin{gathered}x=1\n\\\\\ny=2\\end{gathered}", "Separate math spans keep separate rows")
     for source in [#"\(x=1\) \(y=2"#, #"\(x=1\) \unknown{y}"#, #"x+\text{literal \(value\)}"#] {
         check(LatexWhitespace.mathBody(source) == source, "Incomplete or ambiguous source is preserved: " + source)
@@ -68,13 +98,27 @@ Task { @MainActor in
                     guard let colour = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { return false }
                     return colour.redComponent > 0.95 && colour.greenComponent > 0.95 && colour.blueComponent > 0.95
                 }, label + " padding")
+                let containsInk = stride(from: 16, to: max(17, bitmap.pixelsHigh - 16), by: 3).contains { y in
+                    stride(from: 16, to: max(17, bitmap.pixelsWide - 16), by: 3).contains { x in
+                        guard x < bitmap.pixelsWide, y < bitmap.pixelsHigh,
+                              let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { return false }
+                        return color.redComponent < 0.75
+                    }
+                }
+                check(containsInk, label + " produces visible glyphs")
                 print("PASS",label,bitmap.pixelsWide,bitmap.pixelsHigh,String(format:"%.3fs",Date().timeIntervalSince(start)))
             } catch { check(false,label + ": " + error.localizedDescription) }
         }
-        for source in [#"\href{https://example.com}{x}"#, #"\includegraphics{https://example.com/x.png}"#, #"\chemfig{H-O-H}"#, #"\ch{H2O}"#, #"\unknowncommand{x}"#, #"\frac{a}{"#, #"\def\a{\a}\a"#, String(repeating:"x",count:8001), ""] {
+        for source in [#"\href{https://example.com}{x}"#, #"\includegraphics{https://example.com/x.png}"#, #"\chemfig{H-O-H}"#, #"\ch{H2O}"#, #"\unknowncommand{x}"#, "```latex\nx=1", #"\eqref{eq:outside}"#, #"\SI{9.81}{\meter}"#, #"\frac{a}{"#, #"\def\a{\a}\a"#, Array(repeating: "W", count: 500).joined(separator: "+"), String(repeating:"x",count:8001), ""] {
             do { _ = try await renderer.render(source); check(false,"Expected source fallback: " + String(source.prefix(40))) }
             catch { check(true,"Source fallback"); print("EXPECTED",String(source.prefix(40)),error.localizedDescription) }
         }
+        let unit = try await renderer.render(#"\pu{mPa s}"#)
+        let joinedUnit = try await renderer.render(#"\pu{mPas}"#)
+        check(unit.size.width > joinedUnit.size.width, "Physical unit spacing survives rendering")
+        let notation = try await renderer.render(#"\textsc{rate constant}"#)
+        let joinedNotation = try await renderer.render(#"\textsc{rateconstant}"#)
+        check(notation.size.width > joinedNotation.size.width, "Small-cap fallback preserves word separation")
         let first = try await renderer.render(#"\ce{H2O}"#)
         let cached = try await renderer.render(#"\ce{H2O}"#)
         check(first === cached,"Same-source cache reuse")

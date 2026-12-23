@@ -32,6 +32,7 @@ struct CaptureSearchIdentity: Equatable {
 }
 
 struct CaptureHistoryView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var model: Workbench
     let show: (CaptureRecord) -> Void
     @ObservedObject var state: CaptureHistoryState
@@ -61,7 +62,7 @@ struct CaptureHistoryView: View {
     var body: some View {
         let identity = searchIdentity
         return historyContent
-            .buttonStyle(BakerButtonStyle()).padding(20).font(BakerTypography.body).tint(BakerTheme.accent).background(BakerTheme.background)
+            .buttonStyle(BakerButtonStyle()).padding(20).font(interfaceStyle.bodyFont).tint(interfaceStyle.palette.accent).background(interfaceStyle.palette.background)
             .frame(minWidth: 720, minHeight: 460)
             .onChange(of: state.query) { state.limit = 100; selection.removeAll() }
             .onChange(of: state.filter) { state.limit = 100; selection.removeAll() }
@@ -72,7 +73,7 @@ struct CaptureHistoryView: View {
     }
     private var historyContent: some View {
         let items = items()
-        let selected = items.filter { selection.contains($0.id) }
+        let selected = selection.isEmpty ? [] : items.filter { selection.contains($0.id) }
         return VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 12) {
                 historyHeader
@@ -106,23 +107,21 @@ struct CaptureHistoryView: View {
     }
     private var historyHeader: some View {
         HStack {
-            Text("Capture History").font(BakerTypography.title)
+            Text("Capture History").font(interfaceStyle.title).accessibilityAddTraits(.isHeader)
             Spacer()
             Button(action: model.revealCaptures) { Label("Open Folder", systemImage: "folder") }
-                .buttonStyle(.borderless)
-                .font(BakerTypography.control)
-                .frame(minHeight: 32)
-        }
+                .buttonStyle(BakerButtonStyle())
+        }.bakerHeadingRule()
     }
 
     private func filters(count: Int) -> some View {
         HStack(spacing: 12) {
-            Picker("Capture type", selection: $state.filter) {
-                ForEach(CaptureHistoryFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden().fixedSize(horizontal: true, vertical: false)
+            BakerSegmentedPicker(title: "Capture type", selection: $state.filter,
+                choices: CaptureHistoryFilter.allCases.map { ($0.rawValue, $0) })
+                .frame(width: 350, height: 32)
             Spacer()
             Text(count == 1 ? "1 capture" : "\(count) captures")
-                .font(BakerTypography.supporting.monospacedDigit()).foregroundStyle(BakerTheme.secondaryInk)
+                .font(BakerTypography.figures).foregroundStyle(interfaceStyle.palette.secondaryInk)
                 .opacity(searching ? 0 : 1)
                 .accessibilityHidden(searching)
             Button(selecting ? "Done" : "Select") {
@@ -138,7 +137,7 @@ struct CaptureHistoryView: View {
         let allSelected = !items.isEmpty && selected.count == items.count
         return HStack(spacing: 8) {
             Text("\(selected.count) selected")
-                .font(BakerTypography.supporting.monospacedDigit()).foregroundStyle(BakerTheme.secondaryInk)
+                .font(interfaceStyle.supportingFont.monospacedDigit()).foregroundStyle(interfaceStyle.palette.secondaryInk)
             Spacer()
             Button(allSelected ? "Deselect All" : "Select All") {
                 if allSelected { selection.removeAll() }
@@ -161,7 +160,7 @@ struct CaptureHistoryView: View {
         if items.isEmpty {
             VStack(spacing: 12) {
                 Image(systemName: "photo.stack").font(.system(size: 36)).foregroundStyle(.secondary)
-                Text(searching ? "Searching…" : model.captures.isEmpty && model.recordings.isEmpty ? "Your captures will appear here" : "No matching captures").font(BakerTypography.section)
+                Text(searching ? "Searching…" : model.captures.isEmpty && model.recordings.isEmpty ? "Your captures will appear here" : "No matching captures").font(interfaceStyle.sectionFont)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
@@ -211,25 +210,26 @@ struct CaptureHistoryView: View {
 }
 
 private struct HistorySelectionButton: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     let filename: String
     let selected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(selected ? BakerTheme.accent.opacity(0.1) : .clear)
+            interfaceStyle.shape(12)
+                .fill(selected ? interfaceStyle.palette.accent.opacity(0.1) : .clear)
                 .overlay {
-                    if selected { RoundedRectangle(cornerRadius: 12).strokeBorder(BakerTheme.accent, lineWidth: 2) }
+                    if selected { interfaceStyle.shape(12).strokeBorder(interfaceStyle.palette.accent, lineWidth: 2) }
                 }
                 .overlay(alignment: .topTrailing) {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(selected ? BakerTheme.accent : Color.primary)
+                        .foregroundStyle(selected ? interfaceStyle.palette.accent : Color.primary)
                         .padding(8)
-                        .background(BakerTheme.background, in: Circle())
+                        .background(interfaceStyle.palette.background, in: interfaceStyle.shape(16))
                         .padding(12)
                 }
-                .contentShape(RoundedRectangle(cornerRadius: 12))
+                .contentShape(interfaceStyle.shape(12))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(selected ? "Deselect \(filename)" : "Select \(filename)")
@@ -251,6 +251,7 @@ private struct HistorySelectionButton: View {
     }
 }
 private struct CaptureHistoryCard: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: Workbench
     let record: CaptureRecord
@@ -265,7 +266,7 @@ private struct CaptureHistoryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack {
-                RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.08))
+                interfaceStyle.shape(8).fill(Color.secondary.opacity(0.08))
                 if let image = state.image { Image(nsImage: image).resizable().scaledToFit().padding(6).transition(.opacity) }
                 else if state.error { Image(systemName: "exclamationmark.triangle").foregroundStyle(.secondary) }
                 else { ProgressView().controlSize(.small) }
@@ -273,12 +274,12 @@ private struct CaptureHistoryCard: View {
                 .onTapGesture(count: 2) { if formula { model.openSavedFormula(record.id) } else { openPreview() } }
                 .accessibilityLabel(formula ? "Formula capture" : "Image capture")
             HStack {
-                Label(formula ? "Formula" : record.isVector ? "SVG" : "Image", systemImage: formula ? "sum" : record.isVector ? "point.topleft.down.to.point.bottomright.curvepath" : "photo").font(BakerTypography.section)
+                Label(formula ? "Formula" : record.isVector ? "SVG" : "Image", systemImage: formula ? "sum" : record.isVector ? "point.topleft.down.to.point.bottomright.curvepath" : "photo").font(interfaceStyle.sectionFont)
                 Spacer()
-                Text(CaptureHistoryPresentation.age(record.createdAt)).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk).lineLimit(1)
+                Text(CaptureHistoryPresentation.age(record.createdAt)).font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk).lineLimit(1)
                     .help(record.createdAt.formatted(date: .abbreviated, time: .shortened))
             }
-            Text("\(record.pixelWidth) × \(record.pixelHeight) px").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+            Text("\(record.pixelWidth) × \(record.pixelHeight) px").font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
             HStack(spacing: 8) {
                 Button(formula ? "Open Formula" : "Show Preview") { if formula { model.openSavedFormula(record.id) } else { openPreview() } }.disabled(model.busy)
                 Spacer(minLength: 0)
@@ -287,13 +288,13 @@ private struct CaptureHistoryCard: View {
                 } label: { Label(state.copied ? "Copied" : "Copy", systemImage: state.copied ? "checkmark" : "doc.on.doc") }
                     .frame(width: 88).help("Copy the capture image").accessibilityLabel(state.copied ? "Copied image" : "Copy image")
             }.buttonStyle(BakerButtonStyle())
-        }.padding(12).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+        }.padding(12).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(12))
             .animation(BakerMotion.selection(reduced: reduceMotion), value: state.copied)
-            .contextMenu {
-                if formula { Button("Open Formula") { model.openSavedFormula(record.id) }.disabled(model.busy) }
-                Button("Show Capture Preview", action: openPreview)
-                Button("Copy Image") { Task { state.copied = await model.copyCapture(record) } }
-                Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.captureURL(record)]) }
+            .bakerContextMenu {
+                if formula { BakerMenuItem("Open Formula", enabled: !model.busy) { model.openSavedFormula(record.id) } }
+                BakerMenuItem("Show Capture Preview", action: openPreview)
+                BakerMenuItem("Copy Image") { Task { state.copied = await model.copyCapture(record) } }
+                BakerMenuItem("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.captureURL(record)]) }
             }
             .task(id: record.id.uuidString + ":" + String(model.historyRevision)) {
                 state.error = false
@@ -311,6 +312,7 @@ private struct CaptureHistoryCard: View {
 
 
 private struct RecordingHistoryCard: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var model: Workbench
     let record: RecordingRecord
     @StateObject private var state = CaptureHistoryCardState()
@@ -319,17 +321,17 @@ private struct RecordingHistoryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack {
-                RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.08))
+                interfaceStyle.shape(8).fill(Color.secondary.opacity(0.08))
                 if let image = state.image { Image(nsImage: image).resizable().scaledToFit().padding(6) }
                 else { Image(systemName: record.isGIF ? "photo.on.rectangle.angled" : "play.rectangle").font(.largeTitle).foregroundStyle(.secondary) }
             }.aspectRatio(1.618, contentMode: .fit).contentShape(Rectangle()).onTapGesture(count: 2, perform: open)
             HStack {
-                Label(record.isGIF ? "GIF" : "Video", systemImage: record.isGIF ? "photo.on.rectangle.angled" : "video").font(BakerTypography.section)
+                Label(record.isGIF ? "GIF" : "Video", systemImage: record.isGIF ? "photo.on.rectangle.angled" : "video").font(interfaceStyle.sectionFont)
                 Spacer()
-                Text(CaptureHistoryPresentation.age(record.createdAt)).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk).lineLimit(1)
+                Text(CaptureHistoryPresentation.age(record.createdAt)).font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk).lineLimit(1)
                     .help(record.createdAt.formatted(date: .abbreviated, time: .shortened))
             }
-            Text(record.fileName).font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk).lineLimit(1).truncationMode(.middle)
+            Text(record.fileName).font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk).lineLimit(1).truncationMode(.middle)
             HStack {
                 Button(record.isGIF ? "Open GIF" : "Play Video", action: open)
                 Spacer()
@@ -338,10 +340,10 @@ private struct RecordingHistoryCard: View {
                 }.frame(width: 88).help("Copy the recording file")
                     .accessibilityLabel(state.copied ? "Copied recording" : "Copy recording")
             }.buttonStyle(BakerButtonStyle())
-        }.padding(12).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
-            .contextMenu {
-                Button(record.isGIF ? "Open GIF" : "Play Video", action: open)
-                Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        }.padding(12).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(12))
+            .bakerContextMenu {
+                BakerMenuItem(record.isGIF ? "Open GIF" : "Play Video", action: open)
+                BakerMenuItem("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             }
             .task(id: record.id) {
                 do { let image = try await model.recordingThumbnail(record); if !Task.isCancelled { state.image = image } }
@@ -358,6 +360,7 @@ private struct RecordingHistoryCard: View {
 }
 /// History opens vector files without entering the raster editor.
 private struct CaptureVectorPreview: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var model: Workbench
     let record: CaptureRecord
     @Environment(\.dismiss) private var dismiss
@@ -376,7 +379,7 @@ private struct CaptureVectorPreview: View {
                 Button("Copy SVG") { Task { _ = await model.copyCapture(record) } }.disabled(state.image == nil)
                 Button("Save As…") { model.saveCapture(record) }.disabled(state.image == nil)
             }
-        }.padding(20).frame(minWidth: 620, minHeight: 420).background(BakerTheme.background)
+        }.padding(20).frame(minWidth: 620, minHeight: 420).background(interfaceStyle.palette.background)
             .task { do { state.image = try await model.vectorImage(record) } catch { state.error = error.localizedDescription } }
     }
 }

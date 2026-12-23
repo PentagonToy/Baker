@@ -1,5 +1,6 @@
 struct PreferenceKey { let name: String }
 enum PreferenceKeys {
+    static let interfaceStyle = PreferenceKey(name: "bakerInterfaceStyle")
     static let ocrPlugins = PreferenceKey(name: "ocrPlugins")
     static let ocrPluginUsage = PreferenceKey(name: "ocrPluginUsage")
     static let ocrPluginSelection = PreferenceKey(name: "ocrPluginSelection")

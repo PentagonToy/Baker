@@ -30,6 +30,7 @@ import SwiftUI
     @Published var confirmReset = false
 }
 struct LocalUsageSettings: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var usage: LocalUsage
     let busy: Bool
     @StateObject private var state = UsageSettingsState()
@@ -40,7 +41,7 @@ struct LocalUsageSettings: View {
                 RecognitionProviderLabel(provider: "Baker · Local")
                 Spacer()
                 Text("Since " + usage.counts.since.formatted(date: .abbreviated, time: .omitted))
-                    .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                    .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
                 Button("Reset…") { state.confirmReset = true }.disabled(busy).accessibilityLabel("Reset usage")
             }
             Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
@@ -49,7 +50,7 @@ struct LocalUsageSettings: View {
                 row("PDF pages", usage.counts.localPages)
             }
             Text("Completed on this Mac. Images include text and formula recognition.")
-                .font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+                .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
         }.alert("Reset usage?", isPresented: $state.confirmReset) {
             Button("Cancel", role: .cancel) {}
             Button("Reset Usage", role: .destructive, action: usage.reset)

@@ -201,6 +201,7 @@ final class ShortcutButton: NSButton {
 }
 
 struct CaptureShortcutSettings: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var shortcuts: CaptureShortcuts
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -222,7 +223,7 @@ struct CaptureShortcutSettings: View {
                     }.frame(width: 24, height: 28)
                 }
             }
-            Text("Use Command or Control with a key. Baker shortcuts pause while recording. Escape cancels; Delete clears.").font(BakerTypography.supporting).foregroundStyle(BakerTheme.secondaryInk)
+            Text("Use Command or Control with a key. Baker shortcuts pause while recording. Escape cancels; Delete clears.").font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
             if let message = shortcuts.message { Text(message).font(BakerTypography.supporting).foregroundStyle(.orange) }
         }
     }

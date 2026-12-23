@@ -9,6 +9,7 @@ struct SettingsPreset: Codable, Equatable {
     let openTextEditor: Bool
     let captureSounds: Bool
     let hideDesktopIcons: Bool
+    var includeMenuBar: Bool? = nil
     let visibleCaptures: Int
     let formulaHistoryLimit: Int
     let formulaHistoryDays: Int

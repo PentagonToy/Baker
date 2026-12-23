@@ -63,7 +63,7 @@ extension Workbench {
         status = "\(ids.count) \(ids.count == 1 ? "formula" : "formulas") deleted. Capture images remain."
     }
 
-    func recognise(formula: Bool, outputFormat: OutputFormat = .latex) {
+    func recognise(formula: Bool, outputFormat: OutputFormat = .latex, formulaPresentation: FormulaPresentation = .workspace) {
         guard !busy, !shuttingDown, let url = imageURL else { return }
         if formula, !canRecogniseFormula {
             status = "Prepare formula recognition with one download in Settings → Formula."
@@ -79,7 +79,7 @@ extension Workbench {
                formulaResults.removeValue(forKey: oldest.id)
             }
            formulaResults[captureID] = FormulaResult(model: plugins.selected(for: "formula")?.manifest.modelIdentity ?? "Baker · Local", format: outputFormat, style: preferredLatexStyle)
-            onFormulaReady?(captureID)
+            onFormulaReady?(captureID, formulaPresentation)
         }
         status = formula ? "Recognising formula…" : "Recognising text…"
         recognitionFlow.job = Task {
@@ -181,7 +181,7 @@ extension Workbench {
                 } catch { formulaResults[id]?.previewError = BakerError.wrapping(error).userDescription }
             }
         }
-        focusedFormulaID = id; onFormulaReady?(id)
+        focusedFormulaID = id; onFormulaReady?(id, .workspace)
     }
     func chooseFormulaFormat(_ id: UUID, _ selected: OutputFormat) {
         guard !switchingStorage, selected != .text, formulaResults[id]?.phase == .ready else { return }

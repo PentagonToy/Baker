@@ -46,6 +46,7 @@ struct QuickStartActions {
 }
 
 struct QuickStartView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var progress: QuickStartProgress
     @ObservedObject var model: Workbench
     @ObservedObject var permission: ScreenRecordingPermission
@@ -69,16 +70,16 @@ struct QuickStartView: View {
                     Button { progress.step = step } label: {
                         HStack(spacing: 9) {
                             Text("\(step.rawValue + 1)").font(.callout.monospacedDigit()).frame(width: 22, height: 22)
-                                .background(progress.step == step ? BakerTheme.accent.opacity(0.2) : Color.secondary.opacity(0.08), in: Circle())
+                                .background(progress.step == step ? interfaceStyle.palette.accent.opacity(0.2) : Color.secondary.opacity(0.08), in: interfaceStyle.shape(16))
                             Text(step.title).font(BakerTypography.sidebar).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                         }.padding(9).frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54, alignment: .leading)
-                            .background(progress.step == step ? BakerTheme.accent.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 10))
+                            .background(progress.step == step ? interfaceStyle.palette.accent.opacity(0.1) : .clear, in: interfaceStyle.shape(10))
                     }.buttonStyle(.plain).accessibilityAddTraits(progress.step == step ? .isSelected : [])
                 }
                 Spacer()
                 Text("Skip any step.").font(.callout).foregroundStyle(.secondary)
-            }.padding(20).frame(width: 195).background(BakerTheme.sidebar)
+            }.padding(20).frame(width: 195).background(interfaceStyle.palette.sidebar)
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text("\(progress.step.rawValue + 1) of \(QuickStartProgress.Step.allCases.count)").monospacedDigit().foregroundStyle(.secondary)
@@ -88,7 +89,7 @@ struct QuickStartView: View {
                 }.font(BakerTypography.supporting).padding(.bottom, 16)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Label(progress.step.title, systemImage: progress.step.symbol).font(BakerTypography.title)
+                        Label(progress.step.title, systemImage: progress.step.symbol).font(interfaceStyle.title)
                         page
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 16)
                 }.id(progress.step).transition(.opacity)
@@ -102,7 +103,7 @@ struct QuickStartView: View {
                     }.buttonStyle(BakerButtonStyle(prominent: progress.step != .formula)).keyboardShortcut(.defaultAction)
                 }
             }.padding(26).frame(maxWidth: .infinity)
-        }.frame(minWidth: 760, minHeight: 610).background(BakerTheme.background).tint(BakerTheme.accent)
+        }.frame(minWidth: 760, minHeight: 610).background(interfaceStyle.palette.background).tint(interfaceStyle.palette.accent)
             .font(BakerTypography.body).buttonStyle(BakerButtonStyle())
             .onReceive(model.$formulaResults) { progress.observe($0) }
             .onAppear(perform: permission.refresh)
@@ -116,7 +117,7 @@ struct QuickStartView: View {
             if permission.allowed { formulaPreparation }
             detail("Choose Formula in the menu bar. Drag around this equation or your own.")
             Text("x² + 2x + 1 = 0").font(.custom("Latin Modern Math", size: 34)).foregroundStyle(.black)
-                .frame(maxWidth: .infinity, minHeight: 90).background(.white, in: RoundedRectangle(cornerRadius: 14))
+                .frame(maxWidth: .infinity, minHeight: 90).background(.white, in: interfaceStyle.shape(14))
                 .accessibilityLabel("Practice equation: x squared plus two x plus one equals zero")
             if permission.allowed && formulaSetup.ready {
                 Button(progress.captured ? "Capture Another Formula" : "Try Formula Capture") {
@@ -124,7 +125,7 @@ struct QuickStartView: View {
                 }.buttonStyle(BakerButtonStyle(prominent: true, expands: true)).frame(width: 220).disabled(model.busy)
             }
             if progress.captured {
-                Label("You captured a formula", systemImage: "checkmark.circle.fill").foregroundStyle(BakerTheme.accent)
+                Label("You captured a formula", systemImage: "checkmark.circle.fill").foregroundStyle(interfaceStyle.palette.accent)
             } else if model.busy {
                 detail(model.status)
             }
@@ -144,9 +145,10 @@ struct QuickStartView: View {
             detail("Return to this guide when ready.")
         case .copy:
             detail("Choose a format your destination accepts.")
-            Picker("Copy format", selection: $draft.selectedFormat) { ForEach(0..<formats.count, id: \.self) { Text(formats[$0]).tag($0) } }.pickerStyle(.segmented)
+            BakerSegmentedPicker(title: "Copy format", selection: $draft.selectedFormat,
+                choices: formats.enumerated().map { ($0.element, $0.offset) }).frame(height: 32)
             Text(sample).font(.system(.body, design: .monospaced)).textSelection(.enabled).padding(18)
-                .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(12))
             detail(["Use LaTeX in a maths editor.", "Markdown wraps the formula in display-maths delimiters.", "In Keynote, paste through Insert → Equation.", "Plain text. Complex expressions may be simplified or empty."][draft.selectedFormat])
             Button(draft.copied ? "Sample Copied" : "Copy Sample") {
                 NSPasteboard.general.clearContents(); draft.copied = NSPasteboard.general.setString(sample, forType: .string)
@@ -188,13 +190,13 @@ struct QuickStartView: View {
             HStack(spacing: 12) {
                 Text("Formula model").font(.headline)
                 Spacer()
-                Picker("Formula model", selection: Binding(get: { formulaSetup.engine }, set: { formulaSetup.select($0) })) {
-                    ForEach(FormulaEngine.allCases, id: \.self) { Text($0.title).tag($0) }
-                }.labelsHidden().frame(width: 200).disabled(formulaSetup.working || model.busy)
+                BakerDropdown(title: "Formula model", selection: Binding(get: { formulaSetup.engine }, set: formulaSetup.select),
+                    choices: FormulaEngine.allCases.map { ($0.title, $0) })
+                    .frame(width: 200).disabled(formulaSetup.working || model.busy)
             }
             if formulaSetup.ready {
                 Label("Ready for formula capture", systemImage: "checkmark.circle.fill")
-                    .font(.callout).foregroundStyle(BakerTheme.accent)
+                    .font(.callout).foregroundStyle(interfaceStyle.palette.accent)
             } else if formulaSetup.working {
                 ProgressView(value: formulaSetup.progress)
                 HStack {
@@ -209,13 +211,13 @@ struct QuickStartView: View {
                     .frame(width: 220).disabled(model.busy || !formulaSetup.runtimeAvailable)
                 if formulaSetup.failure != nil { detail(formulaSetup.message) }
             }
-        }.padding(16).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(BakerTheme.border))
+        }.padding(16).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(12))
+            .overlay(interfaceStyle.shape(12).strokeBorder(interfaceStyle.palette.border))
     }
     @ViewBuilder private var captureAccess: some View {
         if permission.allowed {
             Label("Screen recording access is ready", systemImage: "checkmark.circle.fill")
-                .font(.callout).foregroundStyle(BakerTheme.accent)
+                .font(.callout).foregroundStyle(interfaceStyle.palette.accent)
         } else {
             VStack(alignment: .leading, spacing: 12) {
                 Label("Allow screen recording", systemImage: "lock.rectangle").font(.headline)
@@ -237,7 +239,7 @@ struct QuickStartView: View {
                     }.disabled(model.busy)
                 }
             }.buttonStyle(BakerButtonStyle(expands: true))
-                .padding(16).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                .padding(16).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(12))
         }
     }
     @ViewBuilder private var captureReminder: some View {
@@ -247,7 +249,7 @@ struct QuickStartView: View {
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 Button("Set Up…") { progress.step = .formula }
-            }.padding(12).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+            }.padding(12).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(10))
         }
     }
     private func detail(_ text: String) -> some View {

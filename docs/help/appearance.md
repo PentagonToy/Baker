@@ -1,15 +1,13 @@
 # Appearance
 
-Baker uses the charcoal and wheat colours shared by its authored banner and logo. System controls keep familiar macOS behaviour. The appearance follows the system unless you choose Light or Dark in Settings → General.
+Choose **Retro** or **Modern** in **Settings → General → Appearance**. Retro is the default. It uses square controls and in-window menus, ruled panels, monospaced headings and labels, and wheat accents. Modern keeps Baker’s rounded controls and charcoal palette. Both styles work with the System, Light, and Dark colour settings.
 
-| Role | Light | Dark |
-| --- | --- | --- |
-| Banner background | `#ECEEF1` | `#1F2429` |
-| Banner and logo accent | `#C27F2E` | `#EDBA68` |
-| Banner foreground | `#262C33` | `#E8EBEE` |
-| App surface | `#F8F9FB` | `#282F36` |
-| App accent text and controls | `#8B581F` | `#EDBA68` |
+| Role | Modern light | Modern dark | Retro light | Retro dark |
+| --- | --- | --- | --- | --- |
+| Background | `#F5F5F4` | `#17181B` | `#F5EFE4` | `#182129` |
+| Panel | `#FCFCFB` | `#202126` | `#FFFAF1` | `#24313D` |
+| Accent | `#8B581F` | `#EFBE76` | `#805018` | `#E7B76B` |
 
-The light app accent is a darker wheat shade for readable small text. Higher-contrast appearance uses `#704315` in Light and `#FFE9BE` in Dark. Recognition badges retain cloud or computer symbols and explicit provider names; colour alone does not identify the engine. Completed-copy feedback uses a checkmark, while errors and warnings retain their system colours and messages. Captured pixels and annotation colours are unchanged.
+Modern uses system sans-serif type, neutral selection, and subtly rounded surfaces. Retro uses monospaced labels, solid rules, and square controls. In both styles, a highlighted edge shows where a file can be dropped.
 
-Banner colours come directly from the [light](../../others/assests/banner/baker_banner_light.svg) and [dark](../../others/assests/banner/baker_banner_dark.svg) SVGs. App surfaces are derived neutral shades. Colour roles follow Apple’s [Color](https://developer.apple.com/design/human-interface-guidelines/color) and [Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode) guidance; normal text pairs are checked against a 4.5:1 contrast target.
+The style takes effect in open Baker windows. Captured images, saved recordings, and annotation colours keep their original colours.

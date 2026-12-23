@@ -22,6 +22,7 @@ enum InitialStorageLocation: String, CaseIterable {
 }
 
 struct InitialStorageView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var model: Workbench
     let finish: () -> Void
     @State private var selected = InitialStorageLocation.local
@@ -33,9 +34,9 @@ struct InitialStorageView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Where should Baker save your captures?").font(BakerTypography.title)
+            Text("Where should Baker save your captures?").font(interfaceStyle.title)
             Text("Choose where to keep screenshots, formulas and recordings. You can change this later in Settings → Storage.")
-                .font(BakerTypography.body).foregroundStyle(BakerTheme.ink.opacity(0.78))
+                .font(BakerTypography.body).foregroundStyle(interfaceStyle.palette.ink.opacity(0.78))
                 .fixedSize(horizontal: false, vertical: true)
             BakerSegmentedPicker(title: "Save folder", selection: $selected,
                 choices: InitialStorageLocation.allCases.map { ($0.rawValue, $0) })
@@ -54,8 +55,8 @@ struct InitialStorageView: View {
         }
         .padding(24)
         .frame(width: 520, height: 330)
-        .background(BakerTheme.background)
-        .foregroundStyle(BakerTheme.ink)
+        .background(interfaceStyle.palette.background)
+        .foregroundStyle(interfaceStyle.palette.ink)
         .onChange(of: selected) { message = "" }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             iCloudDirectory = InitialStorageLocation.iCloud.directory()
@@ -66,13 +67,13 @@ struct InitialStorageView: View {
         VStack(alignment: .leading, spacing: 5) {
             if let directory {
                 Text(selected == .local ? "Keep captures on this Mac." : "Use the Baker folder in iCloud Drive. macOS syncs it across your devices.")
-                    .foregroundStyle(BakerTheme.ink.opacity(0.78))
+                    .foregroundStyle(interfaceStyle.palette.ink.opacity(0.78))
                 Text(selected == .local ? (directory.path as NSString).abbreviatingWithTildeInPath : "iCloud Drive / Baker")
-                    .foregroundStyle(BakerTheme.ink.opacity(0.78)).textSelection(.enabled)
+                    .foregroundStyle(interfaceStyle.palette.ink.opacity(0.78)).textSelection(.enabled)
             } else {
-                Text("Turn on iCloud Drive in System Settings to use this option.").foregroundStyle(BakerTheme.ink.opacity(0.78))
+                Text("Turn on iCloud Drive in System Settings to use this option.").foregroundStyle(interfaceStyle.palette.ink.opacity(0.78))
             }
-            if !message.isEmpty { Text(message).foregroundStyle(BakerTheme.ink.opacity(0.78)) }
+            if !message.isEmpty { Text(message).foregroundStyle(interfaceStyle.palette.ink.opacity(0.78)) }
         }
         .font(BakerTypography.supporting)
         .fixedSize(horizontal: false, vertical: true)

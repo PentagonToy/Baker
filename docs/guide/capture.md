@@ -1,6 +1,6 @@
 # Capture
 
-Choose a capture action from Baker’s menu-bar icon. Drag to select an area; Escape cancels. The centred hint disappears when dragging begins and stays out of the capture. **Capture Display** under **More Capture Options** immediately captures the monitor containing the pointer, including its menu bar and Dock.
+Choose a capture action from Baker’s menu-bar icon. Drag to select an area; Escape cancels. The centred hint disappears when dragging begins and stays out of the capture. **Capture Display** under **More Capture Options** immediately captures the monitor containing the pointer, including its menu bar and Dock by default. Turn off **Include menu bar in display captures** in **Settings → Capture** to crop the top strip.
 
 | Action | Result |
 | --- | --- |
@@ -9,7 +9,7 @@ Choose a capture action from Baker’s menu-bar icon. Drag to select an area; Es
 | Capture Window… | Captures one selected application window without surrounding desktop content |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-scroll-dark.svg"><img src="../../others/assests/symbols/capture-scroll.svg" width="22" alt="Scrolling"></picture> Capture Scrolling Area | Joins a page as you scroll down |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-text-dark.svg"><img src="../../others/assests/symbols/capture-text.svg" width="22" alt="Text"></picture> Copy Text from Screen | Saves the source and recognises text without a thumbnail |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-formula-dark.svg"><img src="../../others/assests/symbols/capture-formula.svg" width="22" alt="Formula"></picture> Recognise Formula | Saves the source, opens Formula in the workspace and copies the selected format |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-formula-dark.svg"><img src="../../others/assests/symbols/capture-formula.svg" width="22" alt="Formula"></picture> Recognise Formula | Saves the source, previews the result under the menu-bar icon and copies the selected format |
 
 Text copies automatically when **Settings → Capture → Copy recognised text** is enabled. Formula always copies the selected format. Review the original, edit the equation and browse history under **Formula** in the workspace. Both save the source in history without a thumbnail. Baker warms text recognition after launch; the first use can still take longer.
 
@@ -29,7 +29,7 @@ While entering a shortcut, Baker pauses its capture shortcuts. Switching away ca
 
 ## Scrolling
 
-Select the content and use the grid and handles to adjust the area, then choose **Start Capture**. Scroll down steadily or choose **Auto Scroll**. Stationary browser headers remain once at the top; keep fixed footers and scrollbars outside the selection. **Done** saves one long image; **Cancel** discards the session.
+Select the content and use the grid and handles to adjust the area, then choose **Start Capture**. Scroll down steadily or choose **Auto Scroll**. Stationary browser headers remain once at the top; keep fixed footers and scrollbars outside the selection. **Done** saves one long image. **Finish Scrolling Capture** and **Cancel Scrolling Capture** are also available at the top of the menu-bar menu during capture.
 
 The compact controls show captured pixel dimensions, with a small overview beside the selection. Saved and copied images retain the capture’s pixel dimensions. The overview is reduced for display.
 

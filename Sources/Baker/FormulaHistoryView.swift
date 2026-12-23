@@ -12,6 +12,7 @@ import SwiftUI
 
 /// Reuses bounded capture thumbnails. Browsing never runs OCR or starts a renderer per card.
 struct FormulaHistoryView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var model: Workbench
     let records: [CaptureRecord]
     @Binding var format: OutputFormat
@@ -45,8 +46,8 @@ struct FormulaHistoryView: View {
             }
             if !state.selection.isEmpty {
                 HStack(spacing: 12) {
-                    Text("\(state.selection.count) selected").font(BakerTypography.supporting.monospacedDigit())
-                    Button("Deselect All") { state.selection = [] }.buttonStyle(.borderless)
+                    Text("\(state.selection.count) selected").font(interfaceStyle.supportingFont.monospacedDigit())
+                    Button("Deselect All") { state.selection = [] }.buttonStyle(BakerButtonStyle())
                     Spacer()
                     Button { confirmDeletion(state.selection) } label: { Label("Delete Selected…", systemImage: "trash") }
                         .buttonStyle(BakerButtonStyle()).disabled(model.busy)
@@ -57,7 +58,7 @@ struct FormulaHistoryView: View {
                 VStack(spacing: 10) {
                     Image(systemName: "square.grid.2x2").font(.system(size: 24)).foregroundStyle(.secondary)
                     Text(records.isEmpty ? "Your formulas will appear here" : "No matching formulas")
-                        .font(BakerTypography.section)
+                        .font(interfaceStyle.sectionFont)
                 }.frame(maxWidth: .infinity, minHeight: 180)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 270), spacing: 14)], spacing: 14) {
@@ -72,7 +73,7 @@ struct FormulaHistoryView: View {
                     Button("Show More") { state.limit += 60 }.buttonStyle(BakerButtonStyle())
                 }
             }
-        }.font(BakerTypography.body).foregroundStyle(BakerTheme.ink)
+        }.font(interfaceStyle.bodyFont).foregroundStyle(interfaceStyle.palette.ink)
             .onChange(of: state.query) { state.limit = 60; state.selection = [] }
             .onChange(of: records.map(\.id)) { _, ids in
                 if !state.selection.isEmpty { state.selection.formIntersection(ids) }
@@ -108,16 +109,15 @@ struct FormulaHistoryView: View {
     }
     private func heading(count: Int) -> some View {
         HStack(spacing: 10) {
-            Text(recent ? "Recent formulas" : "Formula History").font(BakerTypography.section)
-            if !recent { Text("\(count)").font(BakerTypography.supporting.monospacedDigit()).foregroundStyle(.secondary) }
+            Text(recent ? "Recent formulas" : "Formula History").font(interfaceStyle.sectionFont)
+            if !recent { Text("\(count)").font(interfaceStyle.supportingFont.monospacedDigit()).foregroundStyle(.secondary) }
             Button(recent ? "See All" : "All Captures…", action: showCaptures)
-                .buttonStyle(.borderless).font(BakerTypography.supporting)
+                .buttonStyle(.plain).font(interfaceStyle.controlFont)
         }
     }
     private var copyPicker: some View {
-        Picker("Copy as", selection: $format) {
-            ForEach([OutputFormat.latex, .markdown, .keynote, .unicode], id: \.self) { Text($0.rawValue).tag($0) }
-        }.pickerStyle(.menu).frame(width: 190).controlSize(.regular)
+        BakerDropdown(title: "Copy as", selection: $format,
+            choices: [OutputFormat.latex, .markdown, .keynote, .unicode].map { ($0.rawValue, $0) })
     }
 }
 
@@ -127,6 +127,7 @@ struct FormulaHistoryView: View {
     @Published var copied = false
 }
 private struct FormulaHistoryTile: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var model: Workbench
     let record: CaptureRecord
     let format: OutputFormat
@@ -149,24 +150,24 @@ private struct FormulaHistoryTile: View {
         VStack(spacing: 10) {
             Button(action: open) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 7).fill(BakerTheme.paper)
+                    interfaceStyle.shape(7).fill(interfaceStyle.palette.paper)
                     if let image = state.image { Image(nsImage: image).resizable().scaledToFit().padding(12) }
                     else { Text(latex).font(.system(size: 13, design: .monospaced)).foregroundStyle(.black).lineLimit(4).padding(12) }
                 }.overlay(alignment: .topTrailing) {
                     if selected {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(BakerTheme.accent)
-                            .padding(6).background(BakerTheme.surface, in: Circle()).padding(6)
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(interfaceStyle.palette.accent)
+                            .padding(6).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(16)).padding(6)
                     }
                 }.frame(height: 112).frame(maxWidth: .infinity).contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(model.busy)
                 .highPriorityGesture(TapGesture().modifiers(.command).onEnded { select() })
                 .accessibilityLabel("Open formula: " + String(latex.prefix(180))).help("Click to open; Command-click to select multiple formulas")
             HStack {
-                Text(CaptureHistoryPresentation.age(record.createdAt)).font(BakerTypography.supporting)
+                Text(CaptureHistoryPresentation.age(record.createdAt)).font(interfaceStyle.supportingFont)
                     .foregroundStyle(.secondary).lineLimit(1)
                     .help(record.createdAt.formatted(date: .abbreviated, time: .shortened))
                 if edited {
-                    Image(systemName: "pencil").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                    Image(systemName: "pencil").font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                         .accessibilityLabel("Edited result; thumbnail shows the original capture")
                         .help("Edited result; thumbnail shows the original capture")
                 }
@@ -180,17 +181,17 @@ private struct FormulaHistoryTile: View {
                     .help("Copy \(format.rawValue)").disabled(model.switchingStorage || model.formulaResults[record.id]?.phase == .recognising)
             }
             if !state.copyMessage.isEmpty {
-                Text(state.copyMessage).font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text(state.copyMessage).font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
             }
-        }.padding(10).background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected || focused ? BakerTheme.accent : .clear, lineWidth: selected ? 2 : 1))
-            .contextMenu {
-                Button("Open Formula", action: showDetail).disabled(model.busy)
-                Button("Copy \(format.rawValue)") { _ = model.copyHistoryFormula(record.id, as: format) }.disabled(model.busy)
-                Button(selected ? "Deselect Formula" : "Select Formula", action: select).disabled(model.busy)
-                Divider()
-                Button(selected ? "Delete Selected Formulas…" : "Delete Formula…", role: .destructive, action: delete).disabled(model.busy)
+        }.padding(10).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(10))
+            .overlay(interfaceStyle.shape(10).strokeBorder(selected || focused ? interfaceStyle.palette.accent : .clear, lineWidth: selected ? 2 : 1))
+            .bakerContextMenu {
+                BakerMenuItem("Open Formula", enabled: !model.busy, action: showDetail)
+                BakerMenuItem("Copy \(format.rawValue)", enabled: !model.busy) { _ = model.copyHistoryFormula(record.id, as: format) }
+                BakerMenuItem(selected ? "Deselect Formula" : "Select Formula", enabled: !model.busy, action: select)
+                BakerMenuItem.separator
+                BakerMenuItem(selected ? "Delete Selected Formulas…" : "Delete Formula…", enabled: !model.busy, role: .destructive, action: delete)
             }
             .accessibilityValue(selected ? "Selected" : "")
             .task(id: record.id.uuidString + ":" + String(model.historyRevision)) {

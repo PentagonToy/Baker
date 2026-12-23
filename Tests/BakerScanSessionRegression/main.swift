@@ -34,12 +34,26 @@ Task { @MainActor in
   session.start(resume:false)
   while session.resourceState["pendingWork"] as? Bool == true {try! await Task.sleep(for:.milliseconds(10))}
   if !selecting {
-   let host=NSHostingView(rootView:ScanSetup(session:session));host.frame=NSRect(x:0,y:0,width:620,height:440);host.layoutSubtreeIfNeeded()
-   @MainActor func segments(_ v:NSView)->[NSSegmentedControl] {(v as? NSSegmentedControl).map {[$0]} ?? v.subviews.flatMap(segments)}
-   let control=segments(host).first {$0.segmentCount==3}!
-   precondition((0..<3).map {control.label(forSegment:$0) ?? ""} == ["→","↓","Click"] && control.segmentDistribution == .fillEqually)
-   let bitmap=host.bitmapImageRepForCachingDisplay(in:host.bounds)!;host.cacheDisplay(in:host.bounds,to:bitmap)
-   try! bitmap.representation(using:.png,properties:[:])!.write(to:root.appendingPathComponent("setup.png"))
+   @MainActor func segments(_ view: NSView) -> [NSSegmentedControl] {
+    (view as? NSSegmentedControl).map { [$0] } ?? view.subviews.flatMap(segments)
+   }
+   for style in BakerInterfaceStyle.allCases {
+    let host = NSHostingView(rootView: ScanSetup(session: session).environment(\.bakerInterfaceStyle, style))
+    host.frame = NSRect(x: 0, y: 0, width: 620, height: 440)
+    host.layoutSubtreeIfNeeded()
+    if style == .modern {
+     guard let control = segments(host).first(where: { $0.segmentCount == 3 }) else {
+      preconditionFailure("Modern uses a native next-page control")
+     }
+     precondition((0..<3).map { control.label(forSegment: $0) ?? "" } == ["→", "↓", "Click"])
+     precondition(control.segmentDistribution == .fillEqually)
+    } else {
+     precondition(segments(host).isEmpty, "Retro uses square SwiftUI controls")
+    }
+    let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+    host.cacheDisplay(in: host.bounds, to: bitmap)
+    try! bitmap.representation(using: .png, properties: [:])!.write(to: root.appendingPathComponent("setup-\(style.rawValue).png"))
+   }
   }
   if selecting {
    let before = CaptureService.requests

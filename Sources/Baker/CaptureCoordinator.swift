@@ -107,7 +107,11 @@ final class CaptureCoordinator {
             } catch { recording?.cancel(); recording = nil; complete(.failure(error)) }
         }
     }
+    var canStopRecording: Bool { recording?.canStop == true }
+    var scrollCaptureState: ScrollCaptureSession.State? { scrolling?.state }
+    var canFinishScrollCapture: Bool { scrolling?.canFinish == true }
     func stopRecording() { recording?.stop() }
+    func finishScrollCapture() { scrolling?.finish() }
     func cancel() { setup.cancel(); task?.cancel(); service.cancelSelection(); scrolling?.cancel(); recording?.cancel() }
     func close() async {
         let task = task, scrolling = scrolling, recording = recording

@@ -35,6 +35,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     private let automation = BakerAutomationServer()
     private let shortcuts = CaptureShortcuts()
     private var statusItem: NSStatusItem!
+    private let formulaPanel = FormulaMenuBarPanel()
     private lazy var overlays = CaptureOverlayController(model: model)
     private let windows = WorkspaceWindows()
     private let settingsState = SettingsState()
@@ -95,11 +96,15 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             self.workspaceNavigation.editingFormulaID = id
             self.showWorkspace(.formula)
         }
-        model.onFormulaReady = { [weak self] id in
+        model.onFormulaReady = { [weak self] id, presentation in
             guard let self, let record = self.model.captures.first(where: { $0.id == id }) else { return }
-            self.workspaceNavigation.editingFormulaID = nil
             self.quickStart.track(id)
             self.overlays.dismiss(record.id)
+            if presentation == .menuBar {
+                self.formulaPanel.show(model: self.model, record: record, anchor: self.statusItem.button)
+                return
+            }
+            self.workspaceNavigation.editingFormulaID = nil
             self.model.focusedFormulaID = id
             self.model.formulaInputPending = false
             self.showWorkspace(.formula, presentation: self.model.formulaCapturePending ? .passive : .activate)
@@ -109,6 +114,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         }
         model.onCaptureVisibility = { [weak self] visible in
             guard let self else { return }
+            if !visible { self.formulaPanel.dismiss() }
             self.overlays.setVisible(visible)
         }
         model.onExportReady = { [weak self] in self?.showExport() }
@@ -150,7 +156,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
                 let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 520, height: 330),
                     styleMask: [.titled, .closable], backing: .buffered, defer: false)
                 window.title = "Baker · Save Folder"
-                window.contentView = NSHostingView(rootView: InitialStorageView(model: model) { [weak self] in
+                window.contentView = BakerHostingView(rootView: InitialStorageView(model: model) { [weak self] in
                     self?.windows.existing(.storage)?.close()
                     self?.continueStartup()
                 })
@@ -183,7 +189,9 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         }
         return .terminateLater
     }
-    func applicationWillTerminate(_ notification: Notification) { windows.closeAll(); model.cleanup() }
+    func applicationWillTerminate(_ notification: Notification) { formulaPanel.dismiss(); windows.closeAll(); model.cleanup() }
+    func menuWillOpen(_ menu: NSMenu) { formulaPanel.dismiss() }
+
     func menuNeedsUpdate(_ menu: NSMenu) { rebuildMenu(menu) }
 
     private func installApplicationMenu() {
@@ -251,33 +259,16 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     private func rebuildMenu(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.autoenablesItems = false
-        let available = !model.busy && !model.filesInbox.running
+        let available = !model.busy && !model.filesInbox.running && !model.switchingStorage
         let layout = BakerMenuLayout.load(from: model.preferences.defaults)
         let commands = menuCommands(available: available)
 
-        if model.isRecording {
-            menu.addItem(heading("Recording in progress"))
-            menu.addItem(item("Stop Recording", #selector(stopRecording), symbol: "stop.circle.fill"))
-        } else if model.scanSession != nil {
-            menu.addItem(heading("Scan in progress"))
-            menu.addItem(item("Show Scan", #selector(showActiveScan), symbol: "doc.viewfinder"))
-            menu.addItem(item("Cancel Processing", #selector(cancelScan), symbol: "xmark.circle"))
-        } else if model.historyRefreshTask != nil && !model.filesInbox.running {
-            menu.addItem(heading("Refreshing capture history"))
-        } else if model.switchingStorage {
-            menu.addItem(heading("Preparing save folder"))
-        } else if model.filesInbox.running || model.busy {
-            let title = model.filesInbox.running ? "Processing files" :
-                (model.isConvertingPDF ? "Converting PDF" : "Baker is working")
-            menu.addItem(heading(title))
-            if model.filesInbox.running {
-                menu.addItem(item("Show Files", #selector(showProcessingFiles), symbol: "folder"))
-            }
-            menu.addItem(item("Cancel Processing", #selector(cancelJob), symbol: "xmark.circle"))
-        }
+        addActiveCommands(to: menu)
 
         for group in layout.orderedGroups {
-            let visible = layout.orderedEntries(group).filter { !layout.hidden.contains($0) }
+            let visible = layout.orderedEntries(group).filter { id in
+                !layout.hidden.contains(id) && (id != "captureScan" || model.scanSession == nil)
+            }
             guard !visible.isEmpty else { continue }
             if !menu.items.isEmpty { menu.addItem(.separator()) }
             menu.addItem(heading(group.title))
@@ -307,13 +298,58 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         menu.addItem(item("Quit Baker", #selector(quit), symbol: "power", key: "q"))
     }
 
+    private func addActiveCommands(to menu: NSMenu) {
+        if model.isRecording {
+            if model.captureFlow.canStopRecording {
+                menu.addItem(heading("Recording in progress"))
+                menu.addItem(item("Stop Recording", #selector(stopRecording), symbol: "stop.circle.fill"))
+            } else {
+                menu.addItem(heading("Finishing recording"))
+            }
+        } else if let scan = model.scanSession {
+            guard scan.phase != .closed else {
+                menu.addItem(heading("Closing scan"))
+                return
+            }
+            menu.addItem(heading(scan.phase == .exporting ? "Saving scanned PDF" : "Scan in progress"))
+            if scan.automatic {
+                menu.addItem(item("Stop Auto Turn", #selector(stopScanAutoTurn), symbol: "pause.circle"))
+            } else if scan.canAdd {
+                menu.addItem(item("Add Scan Page", #selector(captureScan), symbol: "doc.viewfinder", shortcut: "scan"))
+            }
+            let reviewing = scan.phase == .capturing
+            menu.addItem(item(reviewing ? "Review Scan" : "Show Scan", #selector(showActiveScan), symbol: "doc.text.viewfinder"))
+            menu.addItem(item("Close Scan", #selector(cancelScan), symbol: "xmark.circle"))
+        } else if let scroll = model.captureFlow.scrollCaptureState {
+            menu.addItem(heading(scroll == .finishing ? "Saving scrolling capture" : "Scrolling capture"))
+            if model.captureFlow.canFinishScrollCapture {
+                menu.addItem(item("Finish Scrolling Capture", #selector(finishScrollCapture), symbol: "checkmark.circle"))
+            }
+            menu.addItem(item("Cancel Scrolling Capture", #selector(cancelJob), symbol: "xmark.circle"))
+        } else if model.switchingStorage {
+            menu.addItem(heading("Preparing save folder"))
+        } else if model.filesInbox.running || model.busy {
+            let title = model.filesInbox.running ? "Processing files" :
+                (model.isConvertingPDF ? "Converting PDF" : "Baker is working")
+            menu.addItem(heading(title))
+            let cancelTitle = model.filesInbox.running ? "Cancel File Processing" :
+                (model.isConvertingPDF ? "Cancel PDF Conversion" : "Cancel Processing")
+            menu.addItem(item(cancelTitle, #selector(cancelJob), symbol: "xmark.circle"))
+            if model.filesInbox.running {
+                menu.addItem(item("Show Files", #selector(showProcessingFiles), symbol: "folder"))
+            }
+        } else if model.historyRefreshTask != nil {
+            menu.addItem(heading("Refreshing capture history"))
+        }
+    }
+
     private func menuCommands(available: Bool) -> [String: NSMenuItem] {
         let entries = [
             item("Capture Area", #selector(captureRegion), symbol: "viewfinder", custom: "capture-area", enabled: available, shortcut: "area"),
             item("Copy Text from Screen", #selector(captureText), symbol: "text.viewfinder", custom: "capture-text", enabled: available, shortcut: "text"),
             item("Recognise Formula", #selector(captureFormula), symbol: "sum", custom: "capture-formula", enabled: available, shortcut: "formula"),
             item("Record Screen…", #selector(recordScreen), symbol: "record.circle", custom: "record-video", enabled: available, shortcut: "video"),
-            item(model.scanSession?.canAdd == true && model.scanSession?.automatic == false ? "Add Scan Page" : "Scan to PDF…", #selector(captureScan), symbol: "doc.viewfinder", enabled: available || model.scanSession != nil, shortcut: "scan"),
+            item("Scan to PDF…", #selector(captureScan), symbol: "doc.viewfinder", enabled: available, shortcut: "scan"),
             item("Capture Display", #selector(captureAll), symbol: "display", custom: "capture-all", enabled: available, shortcut: "all"),
             item("Capture Window…", #selector(captureWindow), symbol: "macwindow", enabled: available, shortcut: "window"),
             item("Capture Scrolling Area", #selector(captureScroll), symbol: "scroll", custom: "capture-scroll", enabled: available, shortcut: "scroll"),
@@ -336,10 +372,14 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
 
     // Start in the normal run-loop mode after AppKit finishes menu tracking.
     // Global shortcuts use the same path; other applications' menus are untouched.
-    private func startCapture(scrolling: Bool = false, action: CaptureAction = .image, fullScreen: Bool = false, reuseArea: Bool = false, window: Bool = false) {
+    private func startCapture(scrolling: Bool = false, action: CaptureAction = .image, fullScreen: Bool = false,
+                              reuseArea: Bool = false, window: Bool = false, formulaPresentation: FormulaPresentation = .workspace) {
         statusItem.menu?.cancelTracking()
         RunLoop.main.perform(inModes: [.default]) { [weak self] in
-            MainActor.assumeIsolated { self?.model.capture(scrolling: scrolling, action: action, fullScreen: fullScreen, reuseArea: reuseArea, window: window) }
+            MainActor.assumeIsolated {
+                self?.model.capture(scrolling: scrolling, action: action, fullScreen: fullScreen,
+                                    reuseArea: reuseArea, window: window, formulaPresentation: formulaPresentation)
+            }
         }
     }
     @objc private func captureWindow() { startCapture(window: true) }
@@ -349,9 +389,12 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     @objc private func captureScan() { model.startScan() }
     @objc private func captureScroll() { startCapture(scrolling: true) }
     @objc private func captureText() { startCapture(action: .text) }
-    @objc private func captureFormula() { startCapture(action: .formula) }
-    @objc private func captureUnicode() { startCapture(action: .unicode) }
+    @objc private func captureFormula() {
+        startCapture(action: .formula, formulaPresentation: .menuBar)
+    }
+    @objc private func captureUnicode() { startCapture(action: .unicode, formulaPresentation: .menuBar) }
     private func showWorkspace(_ route: BakerWorkspaceRoute, presentation: WorkspaceWindows.Presentation = .activate) {
+        formulaPanel.dismiss()
         let window = windows.resolve(.workspace) {
             let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 940, height: 650),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -391,6 +434,8 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     @objc private func recordVideo() { model.record(format: .video) }
     @objc private func recordGIF() { model.record(format: .gif) }
     @objc private func stopRecording() { model.stopRecording() }
+    @objc private func finishScrollCapture() { model.captureFlow.finishScrollCapture() }
+    @objc private func stopScanAutoTurn() { model.scanSession?.stopAuto() }
     @objc private func cancelJob() {
         if model.filesInbox.running { model.filesInbox.cancel() }
         else { model.cancelJob() }
@@ -432,14 +477,14 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             window.contentMinSize = NSSize(width: 760, height: 610)
             window.delegate = self
             let actions = QuickStartActions(
-                capture: { [weak self] in self?.startGuidedCapture { self?.captureFormula() } },
+                capture: { [weak self] in self?.startGuidedCapture { self?.startCapture(action: .formula) } },
                 workspace: { [weak self] in self?.openGuidedWorkspace() },
                 scrolling: { [weak self] in self?.startGuidedCapture { self?.captureScroll() } },
                 recording: { [weak self] in self?.startGuidedCapture { self?.recordScreen() } },
                 history: { [weak self] in self?.showHistory() },
                 settings: { [weak self] page in self?.openSettings(page) },
                 close: { [weak self] in self?.windows.existing(.guide)?.performClose(nil) })
-            window.contentView = NSHostingView(rootView: QuickStartView(progress: quickStart, model: model, permission: model.screenRecordingPermission, formulaSetup: model.formulaSetup, actions: actions))
+            window.contentView = BakerHostingView(rootView: QuickStartView(progress: quickStart, model: model, permission: model.screenRecordingPermission, formulaSetup: model.formulaSetup, actions: actions))
             return window
         }
         windows.show(.guide)
@@ -479,7 +524,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
                 styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
             window.contentMinSize = NSSize(width: 780, height: 560)
             window.title = "Baker · Settings"
-            window.contentView = NSHostingView(rootView: BakerSettings(model: model, shortcuts: shortcuts, showQuickStart: { [weak self] in self?.showQuickStart() }, state: settingsState))
+            window.contentView = BakerHostingView(rootView: BakerSettings(model: model, shortcuts: shortcuts, showQuickStart: { [weak self] in self?.showQuickStart() }, state: settingsState))
             return window
         }
         windows.show(.settings)

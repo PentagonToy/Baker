@@ -3,6 +3,7 @@ import BakerCore
 
 enum OutputFormat: String, CaseIterable { case text = "Text", latex = "LaTeX", markdown = "Markdown", keynote = "Keynote", unicode = "Unicode" }
 enum CaptureAction { case image, text, formula, unicode }
+enum FormulaPresentation { case workspace, menuBar }
 
 struct FormulaResult {
     enum Phase { case recognising, ready, failed }

@@ -167,14 +167,15 @@ extension Workbench {
         captureFlow.warmSelection()
         recognitionFlow.warmText(languages: selectedOCRLanguages)
     }
-    func capture(scrolling: Bool, action: CaptureAction = .image, fullScreen: Bool = false, reuseArea: Bool = false, window: Bool = false) {
+    func capture(scrolling: Bool, action: CaptureAction = .image, fullScreen: Bool = false,
+                 reuseArea: Bool = false, window: Bool = false, formulaPresentation: FormulaPresentation = .workspace) {
         if (action == .formula || action == .unicode), !canRecogniseFormula {
             if formulaSetup.working { status = "Preparing formula recognition. Try again in a moment."; return }
             status = "Prepare formula recognition in Settings → Formula."
             onFormulaSetupNeeded?(); return
         }
         guard !busy, !shuttingDown else { return }
-        let displayRegion = fullScreen ? CaptureService.pointerDisplayRegion() : (reuseArea ? previousArea?.resolve() : nil)
+        let displayRegion = fullScreen ? CaptureService.pointerDisplayRegion(includeMenuBar: includeMenuBar) : (reuseArea ? previousArea?.resolve() : nil)
         if reuseArea && displayRegion == nil { status = "Select an area again: the saved display or its size has changed."; return }
         if fullScreen && displayRegion == nil { report(BakerError(message: "No display is available for capture.", code: .captureFailed)); return }
         formulaCapturePending = action == .formula || action == .unicode
@@ -198,7 +199,8 @@ extension Workbench {
                         if !window && !scrolling && !fullScreen && !reuseArea, let area = RepeatCaptureArea(region: frame.region) {
                             area.save(defaults: self.preferences.defaults); self.previousArea = area
                         }
-                        self.busy = false; await self.finishCapture(action: action)
+                        self.busy = false
+                        await self.finishCapture(action: action, formulaPresentation: formulaPresentation)
                     } catch {
                         self.busy = false
                         if error is CancellationError { self.status = "Capture processing cancelled." }
@@ -213,7 +215,7 @@ extension Workbench {
         }
     }
     func playCaptureFeedback(success: Bool) { if captureSounds { feedback.play(success: success) } }
-    func finishCapture(action: CaptureAction) async {
+    func finishCapture(action: CaptureAction, formulaPresentation: FormulaPresentation) async {
         defer { formulaCapturePending = false }
         switch action {
         case .image:
@@ -224,8 +226,8 @@ extension Workbench {
                 busy = false
             }
         case .text: recognise(formula: false)
-        case .formula: recognise(formula: true, outputFormat: preferredFormulaFormat)
-        case .unicode: recognise(formula: true, outputFormat: .unicode)
+        case .formula: recognise(formula: true, outputFormat: preferredFormulaFormat, formulaPresentation: formulaPresentation)
+        case .unicode: recognise(formula: true, outputFormat: .unicode, formulaPresentation: formulaPresentation)
         }
     }
     func record(format: RecordingFormat? = nil) {

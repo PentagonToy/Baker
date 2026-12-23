@@ -10,7 +10,7 @@ output = parser.parse_args().output.resolve()
 if output == root or root in output.parents:
     parser.error('Store generated checks outside the repository')
 output.mkdir(parents=True, exist_ok=True)
-source = '\n'.join((root / name).read_text() for name in ['Sources/BakerCore/BakerError.swift', 'Sources/BakerCore/OCRLanguages.swift', 'Sources/Baker/Preferences.swift', 'Sources/Baker/Typography.swift', 'Sources/Baker/LaunchAtLogin.swift', 'Tests/BakerLoginRegression/main.swift'])
+source = '\n'.join((root / name).read_text() for name in ['Sources/BakerCore/BakerError.swift', 'Sources/BakerCore/OCRLanguages.swift', 'Sources/Baker/Preferences.swift', 'Sources/Baker/Typography.swift', 'Sources/Baker/BakerTheme.swift', 'Sources/Baker/PreferenceBindings.swift', 'Sources/Baker/LaunchAtLogin.swift', 'Tests/BakerLoginRegression/main.swift'])
 script = output / 'login-regression.swift'
 script.write_text(source.replace('import BakerCore\n', ''))
 with (output / 'regression.log').open('w') as log:

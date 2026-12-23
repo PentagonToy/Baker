@@ -11,7 +11,11 @@
 | Extensions | OCR plugin, starter project, provider priorities and local usage |
 | Advanced | Offline PDF model and developer runtime overrides |
 
-See [appearance and colours](appearance.md) for the banner-derived palette. Settings remembers its selected page and window position during the session. Closing it leaves Baker running in the menu bar. See [storage and history](storage.md) for retention and presets.
+Choose Retro or Modern under [Appearance](appearance.md). Settings remembers its selected page and window position during the session. Closing it leaves Baker running in the menu bar. See [storage and history](storage.md) for retention and presets.
+
+## Display capture
+
+**Include menu bar in display captures** is on by default. Turn it off under **Capture** to omit the menu bar from **Capture Display** and `baker capture --format all`. Baker still captures the full display width and includes the Dock.
 
 ## OCR languages
 

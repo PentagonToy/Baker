@@ -64,6 +64,7 @@ final class Workbench: ObservableObject {
     func setOCRLanguage(_ code: String, enabled: Bool) {
         ocrLanguageSelection = OCRLanguages.setting(code, enabled: enabled, in: selectedOCRLanguages).joined(separator: ",")
     }
+    @AppStorage(PreferenceKeys.includeMenuBar) var includeMenuBar
     @AppStorage(PreferenceKeys.hideDesktopIcons) var hideDesktopIcons
     @AppStorage(PreferenceKeys.captureSounds) var captureSounds
     let feedback = CaptureFeedback()
@@ -101,7 +102,7 @@ final class Workbench: ObservableObject {
         didSet { preferences[PreferenceKeys.formulaHistoryDays] = formulaHistoryDays; applyFormulaRetention() }
     }
     @Published var formulaResults: [UUID: FormulaResult] = [:]
-    var onFormulaReady: ((UUID) -> Void)?
+    var onFormulaReady: ((UUID, FormulaPresentation) -> Void)?
     var onEditResult: (() -> Void)?
     let clipboardFlow: ClipboardCoordinator
     let preferences: BakerPreferences
@@ -134,6 +135,7 @@ final class Workbench: ObservableObject {
         _copyRecognisedText = AppStorage(PreferenceKeys.copyRecognisedText, store: defaults)
         _showResults = AppStorage(PreferenceKeys.showResults, store: defaults)
         _captureSounds = AppStorage(PreferenceKeys.captureSounds, store: defaults)
+        _includeMenuBar = AppStorage(PreferenceKeys.includeMenuBar, store: defaults)
         _hideDesktopIcons = AppStorage(PreferenceKeys.hideDesktopIcons, store: defaults)
         let configured = preferences.captureDirectory
         let directory = (captureDirectory ?? configured ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!

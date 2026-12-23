@@ -44,6 +44,7 @@ final class BakerWorkspaceNavigation: ObservableObject {
 }
 
 struct BakerWorkspace: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var model: Workbench
     @ObservedObject var navigation: BakerWorkspaceNavigation
     @ObservedObject private var inbox: FilesInbox
@@ -60,18 +61,11 @@ struct BakerWorkspace: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                group("Tools", routes: [.files, .formula])
-                group("Results", routes: [.text, .exports, .history]).padding(.top, 14)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 12).padding(.vertical, 19)
-            .frame(width: 150)
-            .background(BakerTheme.sidebar)
+            sidebar
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(BakerTheme.background)
-        .foregroundStyle(BakerTheme.ink)
+        .background(interfaceStyle.palette.background)
+        .foregroundStyle(interfaceStyle.palette.ink)
         .onChange(of: navigation.route) { _, route in
             if route == .history { model.refreshCaptureHistory(enforceLimits: true) }
         }
@@ -80,10 +74,35 @@ struct BakerWorkspace: View {
         }
     }
 
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            group("Tools", routes: [.files, .formula])
+            group("Results", routes: [.history, .text, .exports])
+            Spacer(minLength: 0)
+
+            Button {
+                model.onSettingsNeeded?(.general)
+            } label: {
+                Label("Settings", systemImage: "gearshape")
+                    .font(interfaceStyle.controlFont)
+                    .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+                    .padding(.horizontal, 9)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 16)
+        .frame(width: 166)
+        .background(interfaceStyle.palette.sidebar)
+        .bakerSidebarRule()
+    }
+
     private func group(_ title: String, routes: [BakerWorkspaceRoute]) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(BakerTypography.supporting.weight(.semibold))
-                .foregroundStyle(.secondary).padding(.leading, 7)
+            Text(interfaceStyle.isRetro ? title.uppercased() : title)
+                .font(interfaceStyle.chromeFont(size: 11, weight: .semibold))
+                .tracking(interfaceStyle.isRetro ? 1.2 : 0)
+                .foregroundStyle(interfaceStyle.palette.secondaryInk).padding(.leading, 7)
                 .accessibilityAddTraits(.isHeader)
             ForEach(routes, id: \.self) { route in
                 let selected = navigation.route == route
@@ -98,13 +117,12 @@ struct BakerWorkspace: View {
                             ProgressView().controlSize(.mini).accessibilityLabel("Processing files")
                         }
                     }
-                    .font(BakerTypography.supporting.weight(selected ? .semibold : .regular))
-                    .padding(.horizontal, 7).frame(minHeight: 34)
+                    .font(interfaceStyle.chromeFont(size: 12, weight: selected ? .semibold : .regular))
+                    .padding(.horizontal, 9).frame(minHeight: 34)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(selected ? BakerTheme.accent : BakerTheme.ink)
-                .background(selected ? BakerTheme.accent.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+                .bakerNavigationSelection(selected)
                 .accessibilityLabel(route.rawValue)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
@@ -125,8 +143,8 @@ struct BakerWorkspace: View {
             if model.exportURL == nil && !model.isConvertingPDF {
                 VStack(spacing: 10) {
                     Image(systemName: "doc.badge.arrow.up").font(.system(size: 28))
-                        .foregroundStyle(BakerTheme.accent).accessibilityHidden(true)
-                    Text("No export yet").font(BakerTypography.title)
+                        .foregroundStyle(interfaceStyle.palette.accent).accessibilityHidden(true)
+                    Text("No export yet").font(interfaceStyle.emptyStateTitle)
                     Button("Open Files") { navigation.open(.files, in: inbox.presentationWindow) }
                         .buttonStyle(BakerButtonStyle(prominent: true))
                 }.padding(24)
@@ -141,16 +159,17 @@ struct BakerWorkspace: View {
 }
 
 private struct ExportView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var model: Workbench
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label(model.isConvertingPDF ? "Converting PDF" : model.exportURL?.lastPathComponent ?? "Export",
                   systemImage: model.isConvertingPDF ? "doc.text.magnifyingglass" : "doc.badge.checkmark")
-                .font(.title3.weight(.semibold)).lineLimit(2)
+                .font(interfaceStyle.title).lineLimit(2).accessibilityAddTraits(.isHeader)
             if let provider = model.isConvertingPDF ? model.documentProgress.provider : model.exportProvider { RecognitionProviderLabel(provider: provider) }
-            Text(model.exportSummary).font(BakerTypography.body).foregroundStyle(.secondary)
+            Text(model.exportSummary).font(interfaceStyle.bodyFont).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 6) {
-                Text(model.status).font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text(model.status).font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                 if model.isConvertingPDF { DocumentProgressView(progress: model.documentProgress) }
             }
             HStack(spacing: 8) {
@@ -163,17 +182,18 @@ private struct ExportView: View {
                         .disabled(model.busy || model.exportURL == nil)
                 }
             }.buttonStyle(BakerButtonStyle())
-        }.padding(24).frame(minWidth: 420, minHeight: 240).background(BakerTheme.background)
+        }.padding(24).frame(minWidth: 420, minHeight: 240).background(interfaceStyle.palette.background)
     }
 }
 
 private struct TextResultView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var model: Workbench
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Text Result").font(BakerTypography.title)
+                Text("Text Result").font(interfaceStyle.title).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { model.pasteImage(recogniseText: true) } label: {
                     Label("Read Clipboard Image", systemImage: "clipboard")
@@ -184,21 +204,13 @@ private struct TextResultView: View {
                 Button { model.capture(scrolling: false, action: .text) } label: {
                     Label("Capture Text", systemImage: "viewfinder")
                 }.buttonStyle(BakerButtonStyle(prominent: model.text.isEmpty)).disabled(model.busy)
-            }
-            TextEditor(text: $model.text)
-                .accessibilityLabel("Recognised text")
-                .scrollContentBackground(.hidden).padding(8)
-                .background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 10))
-                .disabled(model.busy).font(.system(size: 16, design: .monospaced))
-                .overlay(alignment: .topLeading) {
-                    if model.text.isEmpty {
-                        Text("Recognised text will appear here.")
-                            .font(BakerTypography.body).foregroundStyle(.secondary)
-                            .padding(14).allowsHitTesting(false).accessibilityHidden(true)
-                    }
-                }
+            }.bakerHeadingRule()
+            RecognisedTextEditor(text: $model.text)
+                .background(interfaceStyle.palette.surface, in: interfaceStyle.shape(10))
+                .clipShape(interfaceStyle.shape(10))
+                .disabled(model.busy)
             if model.busy || (!model.text.isEmpty && model.format == .text) {
-                Text(model.status).font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text(model.status).font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
             }
         }
         .padding(20).buttonStyle(BakerButtonStyle())
@@ -206,6 +218,7 @@ private struct TextResultView: View {
 }
 
 private struct FormulaSourceEditor: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var model: Workbench
     let close: () -> Void
 
@@ -215,15 +228,15 @@ private struct FormulaSourceEditor: View {
         VStack(alignment: .leading, spacing: 12) {
             Button(action: close) { Label("Back to Formula", systemImage: "chevron.left") }
                 .keyboardShortcut(.cancelAction)
-            Text(editsUnicode ? "Edit Unicode" : "Edit LaTeX").font(BakerTypography.title)
+            Text(editsUnicode ? "Edit Unicode" : "Edit LaTeX").font(interfaceStyle.title)
             TextEditor(text: editsUnicode ? $model.unicode : $model.latex)
                 .accessibilityLabel(editsUnicode ? "Unicode source" : "LaTeX source")
-                .scrollContentBackground(.hidden).background(BakerTheme.surface)
+                .scrollContentBackground(.hidden).background(interfaceStyle.palette.surface)
                 .font(editsUnicode ? Font(model.selectedMathFont.resolvedFont) : .system(size: 16, design: .monospaced))
                 .disabled(model.busy)
             HStack {
                 if editsUnicode && !model.unicodeMessage.isEmpty {
-                    Text(model.unicodeMessage).font(BakerTypography.supporting).foregroundStyle(.secondary)
+                    Text(model.unicodeMessage).font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Apply & Copy") {

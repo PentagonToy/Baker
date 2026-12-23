@@ -249,11 +249,12 @@ final class CaptureCardState: ObservableObject {
 }
 
 @MainActor
-final class CaptureHostingView<Content: View>: NSHostingView<Content> {
+final class CaptureHostingView<Content: View>: BakerHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 struct CaptureCardView: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: Workbench
     @ObservedObject var position: CapturePreviewPosition
@@ -270,7 +271,7 @@ struct CaptureCardView: View {
     }
     private var imageCard: some View {
         ZStack(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: 14).fill(.regularMaterial)
+            interfaceStyle.shape(14).fill(interfaceStyle.isRetro ? AnyShapeStyle(interfaceStyle.palette.surface) : AnyShapeStyle(.regularMaterial))
             CaptureDragView(image: thumbnail, file: model.captureURL(record), edit: edit, completed: dismiss).padding(8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if state.hovering {
@@ -294,30 +295,30 @@ struct CaptureCardView: View {
                 if position.topmostID == record.id {
                     Button { position.onRight.toggle() } label: {
                         Image(systemName: position.symbol).font(.system(size: 12, weight: .medium))
-                            .frame(width: 24, height: 24).background(.ultraThinMaterial, in: Circle())
+                            .frame(width: 24, height: 24).background(interfaceStyle.isRetro ? AnyShapeStyle(interfaceStyle.palette.panelHeader) : AnyShapeStyle(.ultraThinMaterial), in: interfaceStyle.shape(12))
                     }.buttonStyle(.plain).help(position.actionTitle).accessibilityLabel(position.actionTitle)
                 }
                 Spacer()
                 if state.hovering {
                     Button(action: discard) {
                         Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
-                            .frame(width: 24, height: 24).background(.ultraThinMaterial, in: Circle())
+                            .frame(width: 24, height: 24).background(interfaceStyle.isRetro ? AnyShapeStyle(interfaceStyle.palette.panelHeader) : AnyShapeStyle(.ultraThinMaterial), in: interfaceStyle.shape(12))
                     }.buttonStyle(.plain).help("Move capture to Trash").accessibilityLabel("Discard capture")
                 }
             }.padding(8)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.2), lineWidth: 1))
+        .clipShape(interfaceStyle.shape(14))
+        .overlay(interfaceStyle.shape(14).strokeBorder(interfaceStyle.isRetro ? interfaceStyle.palette.border : .white.opacity(0.2), lineWidth: 1))
         .padding(3).onHover { value in withAnimation(BakerMotion.selection(reduced: reduceMotion)) { state.hovering = value }; if !value { state.copied = false } }
-        .contextMenu {
-            Button("Copy") { Task { _ = await model.copyCapture(record) } }
-            Button("Edit", action: edit)
-            Button("Save") { Task { if await model.confirmCaptureSaved(record) { dismiss() } } }
-            Button("Save a Copy As…") { model.saveCapture(record) }
-            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.captureURL(record)]) }
-            Button(position.actionTitle) { position.onRight.toggle() }
-            Divider()
-            Button("Close Preview", action: dismiss)
+        .bakerContextMenu {
+            BakerMenuItem("Copy") { Task { _ = await model.copyCapture(record) } }
+            BakerMenuItem("Edit", action: edit)
+            BakerMenuItem("Save") { Task { if await model.confirmCaptureSaved(record) { dismiss() } } }
+            BakerMenuItem("Save a Copy As…") { model.saveCapture(record) }
+            BakerMenuItem("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.captureURL(record)]) }
+            BakerMenuItem(position.actionTitle) { position.onRight.toggle() }
+            BakerMenuItem.separator
+            BakerMenuItem("Close Preview", action: dismiss)
         }
         .accessibilityElement(children: .contain).accessibilityLabel("Saved capture, \(record.pixelWidth) by \(record.pixelHeight)")
     }

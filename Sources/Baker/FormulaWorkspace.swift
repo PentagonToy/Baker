@@ -17,6 +17,7 @@ final class FormulaWorkspaceState: ObservableObject {
 }
 
 struct FormulaWorkspace: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
@@ -38,10 +39,9 @@ struct FormulaWorkspace: View {
                 HStack {
                     if let provider = result.recognitionProvider { RecognitionProviderLabel(provider: provider).help(result.model) }
                     Spacer()
-                    Picker("Preview", selection: $state.previewMode) {
-                        ForEach(FormulaPreviewMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }.pickerStyle(.segmented).labelsHidden().accessibilityLabel("Preview")
-                        .controlSize(.small).frame(width: 240)
+                    BakerSegmentedPicker(title: "Preview", selection: $state.previewMode,
+                        choices: FormulaPreviewMode.allCases.map { ($0.rawValue, $0) })
+                        .frame(width: 240, height: 32)
                 }.padding(.horizontal, 18).padding(.vertical, 12)
             }
             if state.showingHistory {
@@ -61,38 +61,43 @@ struct FormulaWorkspace: View {
                                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                                     }.padding(8)
                                 }
-                                else if let error = state.originalError { Text(error).font(BakerTypography.supporting).foregroundStyle(.black).padding(12) }
+                                else if let error = state.originalError { Text(error).font(interfaceStyle.supportingFont).foregroundStyle(.black).padding(12) }
                                 else { ProgressView().controlSize(.small) }
                             }
                             Text("\(record.pixelWidth) × \(record.pixelHeight) px · Original capture")
-                                .font(BakerTypography.supporting).foregroundStyle(.secondary)
+                                .font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                         }
                         if state.previewMode != .original {
                             preview("Rendered") {
                                 if result.phase == .recognising {
-                                    VStack(spacing: 10) { ProgressView(); Text(result.recognitionMessage).font(BakerTypography.body).foregroundStyle(.black) }
+                                    VStack(spacing: 10) { ProgressView(); Text(result.recognitionMessage).font(interfaceStyle.bodyFont).foregroundStyle(.black) }
                                 } else if let image = result.preview {
                                     Image(nsImage: image).resizable().scaledToFit().blendMode(colorScheme == .dark ? .normal : .multiply).padding(12)
                                 } else if result.phase == .failed {
                                     VStack(spacing: 10) {
-                                        Text(result.error).font(BakerTypography.body).foregroundStyle(.black).textSelection(.enabled)
+                                        Text(result.error).font(interfaceStyle.bodyFont).foregroundStyle(.black).textSelection(.enabled)
                                         FormulaFailureActions(model: model, record: record, failure: result.failure)
                                     }.padding(16)
                                 } else if let error = result.previewError {
-                                    VStack(spacing: 8) { Text(result.latex).font(.system(.body, design: .monospaced)); Text(error).font(BakerTypography.supporting) }
-                                        .foregroundStyle(.black).padding(14)
+                                    VStack(spacing: 6) {
+                                        Text("Preview unavailable").font(interfaceStyle.sectionFont)
+                                        if state.previewMode == .rendered {
+                                            Button("Show Original") { state.previewMode = .original }
+                                                .buttonStyle(BakerButtonStyle())
+                                        }
+                                    }.foregroundStyle(.black).padding(14).help(error)
                                 } else { ProgressView("Rendering…").foregroundStyle(.black) }
                             }
                         }
                         if result.phase == .ready {
                             if let confidence = result.confidence {
                                 HStack(spacing: 10) {
-                                    Text("Model score").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                                    Text("Model score").font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                                     Spacer()
-                                    Text(confidence, format: .percent.precision(.fractionLength(0))).font(BakerTypography.supporting.monospacedDigit())
+                                    Text(confidence, format: .percent.precision(.fractionLength(0))).font(interfaceStyle.supportingFont.monospacedDigit())
                                 }.padding(.horizontal, 2).help("Model token confidence, not a verified probability that the entire equation is correct. Compare the original before using it.")
                             } else if result.wasEdited {
-                                Text("Edited").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                                Text("Edited").font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                             }
                             DisclosureGroup("Recognition details") {
                                 VStack(alignment: .leading, spacing: 5) {
@@ -108,26 +113,26 @@ struct FormulaWorkspace: View {
                                     Button("Recognise Again") {
                                         model.recogniseSavedFormula(record)
                                     }.disabled(model.busy)
-                                }.font(BakerTypography.supporting).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                                }.font(interfaceStyle.supportingFont).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                             }
                             VStack(spacing: 0) {
                                 formatRow(.latex, text: result.style.format(result.latex), result: result, id: record.id)
                                 formatRow(.markdown, text: LatexCopyStyle.displayDollar.format(result.latex), result: result, id: record.id)
                                 formatRow(.keynote, text: result.keynote, result: result, id: record.id)
                                 formatRow(.unicode, text: result.unicode, result: result, id: record.id)
-                            }.background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                            }.background(interfaceStyle.palette.surface, in: interfaceStyle.shape(12))
                             HStack(spacing: 10) {
                                 if result.format == .latex {
-                                    Text("LaTeX style").font(BakerTypography.supporting).frame(width: 78, alignment: .leading)
-                                    Picker("LaTeX style", selection: Binding(get: { result.style }, set: { model.chooseLatexStyle(record.id, $0) })) {
-                                        ForEach(LatexCopyStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                                    }.labelsHidden().frame(width: 168)
+                                    Text("LaTeX style").font(interfaceStyle.supportingFont).frame(width: 78, alignment: .leading)
+                                    BakerDropdown(title: "LaTeX style",
+                                        selection: Binding(get: { result.style }, set: { model.chooseLatexStyle(record.id, $0) }),
+                                        choices: LatexCopyStyle.allCases.map { ($0.rawValue, $0) }).frame(width: 168)
                                 } else if result.format == .markdown {
-                                    Text("Display maths · $$ delimiters on separate lines").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                                    Text("Display maths · $$ delimiters on separate lines").font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                                 } else if result.format == .keynote {
                                     Text(result.keynoteWarning.isEmpty ? "Keynote: bare maths with compatible matrix environments." : result.keynoteWarning)
-                                        .font(BakerTypography.supporting).foregroundStyle(.secondary).textSelection(.enabled)
-                                } else { Text(result.warning).font(BakerTypography.supporting).foregroundStyle(.secondary) }
+                                        .font(interfaceStyle.supportingFont).foregroundStyle(.secondary).textSelection(.enabled)
+                                } else { Text(result.warning).font(interfaceStyle.supportingFont).foregroundStyle(.secondary) }
                                 Spacer()
                             }.padding(.horizontal, 14)
                         }
@@ -147,7 +152,7 @@ struct FormulaWorkspace: View {
                 if !state.showingHistory {
                     Text("\(formulaRecords.count) saved \(formulaRecords.count == 1 ? "result" : "results")").foregroundStyle(.secondary)
                 }
-            }.font(BakerTypography.supporting).padding(.horizontal, 18).padding(.vertical, 10)
+            }.font(interfaceStyle.supportingFont).padding(.horizontal, 18).padding(.vertical, 10)
         }
         .onDrop(of: [UTType.fileURL.identifier], isTargeted: $state.dropTargeted) { providers in
             guard !model.busy, let provider = providers.first else { return false }
@@ -157,9 +162,9 @@ struct FormulaWorkspace: View {
             }
             return true
         }
-        .overlay { if state.dropTargeted { RoundedRectangle(cornerRadius: 12).strokeBorder(BakerTheme.accent, lineWidth: 3).allowsHitTesting(false) } }
-        .font(BakerTypography.body).tint(BakerTheme.accent)
-        .foregroundStyle(BakerTheme.ink).background(BakerTheme.background)
+        .overlay { if state.dropTargeted && !model.busy && result != nil { interfaceStyle.shape(12).strokeBorder(interfaceStyle.palette.accent, lineWidth: 3).allowsHitTesting(false) } }
+        .font(interfaceStyle.bodyFont).tint(interfaceStyle.palette.accent)
+        .foregroundStyle(interfaceStyle.palette.ink).background(interfaceStyle.palette.background)
         .animation(nil, value: state.previewMode)
         .frame(minWidth: 660, minHeight: 520)
         .onChange(of: model.formulaInputPending) { if model.formulaInputPending { state.showingHistory = false } }
@@ -187,83 +192,84 @@ struct FormulaWorkspace: View {
         return HStack(spacing: 10) {
             Button { model.capture(scrolling: false, action: .formula) } label: { Label("Capture", systemImage: "viewfinder") }
                 .accessibilityLabel("Capture").help("Capture another formula")
-            Menu {
-                Button("Open Image…") { model.openImage(asFormula: true) }
-                Button("Empty Workspace") {
+            BakerMenu {
+                BakerMenuItem("Open Image…") { model.openImage(asFormula: true) }
+                BakerMenuItem("Empty Workspace") {
                     state.showingHistory = false
                     model.formulaInputPending = true
                     state.previewMode = .both
                 }
             } label: { Label("New", systemImage: "plus") }
-                .menuStyle(.borderlessButton).fixedSize().frame(height: 32).accessibilityLabel("New formula")
+                .fixedSize().frame(height: 32).accessibilityLabel("New formula")
             if !state.showingHistory && !records.isEmpty {
                 Button { if let previous { select(previous) } } label: { Image(systemName: "chevron.left") }
                     .accessibilityLabel("Previous formula").disabled(previous == nil)
-                Text(position).monospacedDigit().font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text(position).monospacedDigit().font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                 Button { if let next { select(next) } } label: { Image(systemName: "chevron.right") }
                     .accessibilityLabel("Next formula").disabled(next == nil)
             }
             Spacer()
-            Picker("Workspace view", selection: $state.showingHistory) {
-                Image(systemName: "square.grid.2x2").accessibilityLabel("Formula History").tag(true)
-                Image(systemName: "rectangle").accessibilityLabel("Formula Detail").tag(false)
-            }.pickerStyle(.segmented).labelsHidden().frame(width: 72).help("Formula History or Detail")
+            BakerSegmentedPicker(title: "Workspace view", selection: $state.showingHistory,
+                choices: [("Detail", false), ("History", true)])
+                .frame(width: 130, height: 32)
             if !state.showingHistory, !model.formulaInputPending, let id = model.focusedFormulaID {
                 Button { model.editFormula(id) } label: { Label("Edit", systemImage: "square.and.pencil") }
                     .accessibilityLabel("Edit").disabled(result?.phase != .ready)
             }
         }.labelStyle(BakerToolbarLabelStyle(compact: compact)).buttonStyle(BakerButtonStyle()).controlSize(.regular)
-            .foregroundStyle(.primary).disabled(model.busy).padding(.horizontal, 18).padding(.vertical, 12).background(BakerTheme.sidebar)
+            .foregroundStyle(.primary).disabled(model.busy).padding(.horizontal, 18).padding(.vertical, 12).background(interfaceStyle.palette.sidebar)
     }
     private func preview<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text(title).font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text(title).font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                 Spacer()
                 if title == "Original", let record {
                     Button { Task { _ = await model.copyCapture(record) } } label: { Label("Copy Image", systemImage: "doc.on.doc") }
-                        .buttonStyle(.borderless).font(BakerTypography.supporting)
+                        .buttonStyle(.plain).font(interfaceStyle.controlFont)
                 }
             }
-            ZStack { RoundedRectangle(cornerRadius: 10).fill(BakerTheme.paper); content() }
+            ZStack { interfaceStyle.shape(10).fill(interfaceStyle.palette.paper); content() }
                 .frame(maxWidth: .infinity).frame(height: state.previewMode == .both && title == "Original" ? 96 : 160)
         }
     }
     private func formatRow(_ format: OutputFormat, text: String, result: FormulaResult, id: UUID) -> some View {
         HStack(spacing: 10) {
-            Text(format.rawValue).font(BakerTypography.section).frame(width: 78, alignment: .leading)
+            Text(format.rawValue).font(interfaceStyle.sectionFont).frame(width: 78, alignment: .leading)
             ScrollView(.horizontal) { Text((format == .unicode && result.unicodeUnavailable ? "Unavailable for this formula" : text).replacingOccurrences(of: "\n", with: " ↵ ")).font(format == .unicode ? Font(model.selectedMathFont.resolvedFont.withSize(16)) : .system(size: 13, design: .monospaced)).lineLimit(1).textSelection(.enabled) }.scrollContentBackground(.hidden).frame(height: format == .unicode ? 24 : 18)
             Group {
                 if format == .unicode && result.unicodeUnavailable {
                     Button { state.showUnicodeWarning.toggle() } label: { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
                         .buttonStyle(.borderless).help(result.warning).accessibilityLabel("Unicode representation warning: " + result.warning)
-                        .popover(isPresented: $state.showUnicodeWarning, arrowEdge: .bottom) {
-                            Text(result.warning).font(BakerTypography.body).padding(14).frame(width: 300).fixedSize(horizontal: false, vertical: true)
+                        .bakerPopover(isPresented: $state.showUnicodeWarning, arrowEdge: .bottom) {
+                            Text(result.warning).font(interfaceStyle.bodyFont).padding(14).frame(width: 300).fixedSize(horizontal: false, vertical: true)
                         }
                 } else {
-                    Label("Copied", systemImage: "checkmark.circle.fill").font(BakerTypography.supporting).foregroundStyle(BakerTheme.success)
+                    Label("Copied", systemImage: "checkmark.circle.fill").font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.success)
                         .opacity(result.copiedFormat == format ? 1 : 0)
                         .accessibilityHidden(result.copiedFormat != format)
                 }
             }.frame(width: 68, alignment: .trailing)
             Button { model.chooseFormulaFormat(id, format) } label: { Image(systemName: "doc.on.doc").font(.system(size: 14)).frame(width: 16, height: 20) }
                 .buttonStyle(BakerButtonStyle()).accessibilityLabel("Copy \(format.rawValue)").disabled(format == .unicode && text.isEmpty).help("Select and copy \(format.rawValue)")
-        }.padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 46).background(result.format == format ? BakerTheme.accent.opacity(0.065) : Color.clear)
+        }.padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 46).background(result.format == format ? interfaceStyle.palette.accent.opacity(0.065) : Color.clear)
             .contentShape(Rectangle()).onTapGesture { model.chooseFormulaFormat(id, format) }
             .animation(BakerMotion.selection(reduced: reduceMotion), value: result.copiedFormat)
     }
     private var inputSlot: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "photo.badge.plus")
-                .font(.system(size: 23)).foregroundStyle(BakerTheme.accent).accessibilityHidden(true)
-            Text("Drop a formula image").font(BakerTypography.section)
+        HStack(spacing: 24) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Drop a formula image").font(interfaceStyle.emptyStateTitle)
+                Button("Choose Image…") { model.openImage(asFormula: true) }
+                    .buttonStyle(BakerButtonStyle())
+                    .disabled(model.busy)
+            }
+            Spacer(minLength: 0)
+            WorkspaceArtwork(symbol: "sum")
         }
-        .frame(maxWidth: .infinity, minHeight: 160)
-        .background(BakerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(BakerTheme.border, style: StrokeStyle(lineWidth: 1, dash: [6]))
-        }
+        .padding(.horizontal, 24).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .bakerDropTarget(active: state.dropTargeted && !model.busy)
     }
     private func select(_ entry: CaptureRecord) {
         state.showingHistory = false

@@ -21,6 +21,7 @@ source += (ROOT / 'Sources/Baker/CapturePalette.swift').read_text()
 editor = (ROOT / 'Sources/Baker/CaptureEditor.swift').read_text()
 source += editor[:editor.index('struct CaptureEditorView:')].replace('import BakerCore\n', '')
 service = (ROOT / 'Sources/Baker/CaptureService.swift').read_text()
+source += service[service.index('enum CaptureSelection'):service.index('struct CaptureRegion')]
 source += service[service.index('struct CaptureRegion'):service.index('@MainActor\nfinal class CaptureService')]
 source += (ROOT / 'Sources/Baker/RepeatCaptureArea.swift').read_text().replace('import BakerCore\n', '')
 shortcuts = (ROOT / 'Sources/Baker/CaptureShortcuts.swift').read_text()
