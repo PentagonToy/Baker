@@ -72,6 +72,8 @@ final class Workbench: ObservableObject {
         didSet { preferences[PreferenceKeys.mathFont] = mathFont }
     }
     @Published var captures: [CaptureRecord] = []
+    @Published var pendingCaptures: [CaptureRecord] = []
+    var pendingOperations = Set<UUID>()
     @Published var recordings: [RecordingRecord] = []
     @Published var historyRevision = 0
     @Published var imageHistoryLimit = 0
@@ -82,6 +84,7 @@ final class Workbench: ObservableObject {
         didSet { preferences[PreferenceKeys.visibleCaptures] = visibleCaptures }
     }
     let library: CaptureLibrary
+    let pendingStore: CaptureStore
     var captureStore: CaptureStore { library.store }
     @Published var storageDirectory: URL
     var switchingStorage = false
@@ -147,6 +150,10 @@ final class Workbench: ObservableObject {
             catch { locationError = BakerError.wrapping(error, fallback: .storageFailed) }
         }
         library = CaptureLibrary(directory: directory)
+        let pendingDirectory = captureDirectory.map { $0.appendingPathComponent(".baker-pending", isDirectory: true) }
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+                .appendingPathComponent("Baker/Pending Captures", isDirectory: true)
+        pendingStore = CaptureStore(directory: pendingDirectory)
         imageHistoryLimit = [0, 50, 100, 250, 500, 1000, 5000].contains(preferences[PreferenceKeys.imageHistoryLimit]) ? preferences[PreferenceKeys.imageHistoryLimit] : 0
         imageHistoryDays = [0, 7, 10, 30, 90].contains(preferences[PreferenceKeys.imageHistoryDays]) ? preferences[PreferenceKeys.imageHistoryDays] : 0
         mathFont = preferences[PreferenceKeys.mathFont]
@@ -160,6 +167,11 @@ final class Workbench: ObservableObject {
         initialLoadTask = Task {
             defer { initialLoadTask = nil; if !shuttingDown { refreshCaptureHistory(enforceLimits: true) } }
             if let locationError { report(locationError) }
+            do {
+                let pending = try await pendingStore.reconcileHistory()
+                let present = Set(pendingCaptures.map(\.id))
+                pendingCaptures.append(contentsOf: pending.filter { !present.contains($0.id) })
+            } catch { report(error, fallback: .storageFailed, context: "Open captures could not be recovered:") }
             do {
                 let records = try await initialStore.reconcileHistory()
                 let formulas = try await initialStore.savedFormulas()

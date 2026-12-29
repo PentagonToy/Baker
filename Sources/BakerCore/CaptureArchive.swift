@@ -135,7 +135,7 @@ public final class CaptureArchive {
     }
 
     /// Copies a supported still image; the caller's source is never moved or removed.
-    @discardableResult public func add(source: URL, asFormula: Bool = false) throws -> CaptureRecord {
+    @discardableResult public func add(source: URL, asFormula: Bool = false, preserving pending: CaptureRecord? = nil) throws -> CaptureRecord {
         let lockURL = directory.appendingPathComponent(".baker-history.lock")
         let descriptor = open(lockURL.path, O_CREAT | O_RDWR | O_NOFOLLOW, S_IRUSR | S_IWUSR)
         guard descriptor >= 0 else { throw BakerError(message: "Capture history could not be locked.", code: .storageFailed) }
@@ -149,12 +149,22 @@ public final class CaptureArchive {
             throw BakerError(message: "Capture history was edited outside Baker. Restart Baker to reload it; existing images are preserved.", code: .storageConflict)
         }
         records = fresh.records; indexFingerprint = fresh.indexFingerprint
+        let sourceURL = source.standardizedFileURL.resolvingSymlinksInPath()
+        let info = try Self.inspect(sourceURL)
+        if let pending, (info.width != pending.pixelWidth || info.height != pending.pixelHeight) {
+            throw BakerError(message: "The pending capture has changed.", code: .storageConflict)
+        }
+        if let pending, let existing = records.first(where: { $0.id == pending.id }) {
+            guard existing.pixelWidth == pending.pixelWidth, existing.pixelHeight == pending.pixelHeight,
+                  files.contentsEqual(atPath: fileURL(for: existing).path, andPath: sourceURL.path) else {
+                throw BakerError(message: "The saved capture differs from the pending image.", code: .storageConflict)
+            }
+            return existing
+        }
         guard records.count < Self.maximumRecords else {
             throw BakerError(message: "Capture history has reached 10,000 images. Choose a new history folder; existing images have been kept.", code: .resourceLimit)
         }
-        let sourceURL = source.standardizedFileURL.resolvingSymlinksInPath()
-        let info = try Self.inspect(sourceURL)
-        let identifier = UUID(), date = Date()
+        let identifier = pending?.id ?? UUID(), date = pending?.createdAt ?? Date()
         let name = CaptureFileName.available(kind: asFormula ? .formula : .image, date: date, extension: info.fileExtension, directory: directory)
         let record = CaptureRecord(id: identifier, createdAt: date, fileName: name, pixelWidth: info.width, pixelHeight: info.height)
         let destination = fileURL(for: record)

@@ -40,6 +40,8 @@ final class CaptureOverlayController {
     private let model: Workbench
     private let position: CapturePreviewPosition
     private var cards: [(id: UUID, panel: NSPanel)] = []
+    private var deferredCaptures: [CaptureRecord] = []
+    private var refillTask: Task<Void, Never>?
     private var subscriptions = Set<AnyCancellable>()
     private var visible = true
     private var screen: NSScreen?
@@ -57,10 +59,11 @@ final class CaptureOverlayController {
         position.$onRight.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { self?.layout() }
         }.store(in: &subscriptions)
-        model.$captures.sink { [weak self] records in
-            let ids = Set(records.map(\.id))
+        Publishers.CombineLatest(model.$captures, model.$pendingCaptures).sink { [weak self] _, _ in
             DispatchQueue.main.async {
                 guard let self else { return }
+                let ids = Set((self.model.captures + self.model.pendingCaptures).map(\.id))
+                self.deferredCaptures.removeAll { !ids.contains($0.id) }
                 for card in self.cards where !ids.contains(card.id) { self.dismiss(card.id) }
             }
         }.store(in: &subscriptions)
@@ -95,6 +98,7 @@ final class CaptureOverlayController {
     var hasOpenEditors: Bool { !editors.isEmpty }
     func resetStorage() {
         cards.forEach { $0.panel.close() }; cards = []
+        refillTask?.cancel(); refillTask = nil; deferredCaptures = []
         retiring.forEach { $0.close() }; retiring = []; screen = nil
         updatePositionControl()
         updatePointerMonitoring()
@@ -102,11 +106,13 @@ final class CaptureOverlayController {
     func show(_ record: CaptureRecord, on captureScreen: NSScreen? = nil) {
         Task { await present(record, on: captureScreen) }
     }
-    private func present(_ record: CaptureRecord, on captureScreen: NSScreen? = nil, replacing: UUID? = nil) async {
+    private func present(_ record: CaptureRecord, on captureScreen: NSScreen? = nil, replacing: UUID? = nil, append: Bool = false) async {
         do {
             let thumbnail = try await model.thumbnail(record)
-            guard model.captures.contains(where: { $0.id == record.id }) else { return }
-            let slot = replacing.flatMap { id in cards.firstIndex { $0.id == id } } ?? 0
+            try Task.checkCancellation()
+            guard model.captures.contains(where: { $0.id == record.id }) || model.isPending(record) else { return }
+            deferredCaptures.removeAll { $0.id == record.id }
+            let slot = replacing.flatMap { id in cards.firstIndex { $0.id == id } } ?? (append ? cards.count : 0)
             if let replacing { dismiss(replacing) }
             if let index = cards.firstIndex(where: { $0.id == record.id }) { cards.remove(at: index).panel.close() }
             let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: previewWidth, height: previewHeight), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -125,9 +131,11 @@ final class CaptureOverlayController {
                 panel.setFrame(CGRect(x: CaptureStackLayout.originX(in: frame, width: previewWidth, onRight: position.onRight), y: y - 8, width: previewWidth, height: cardHeight(record.id)), display: false)
             }
             layout()
+            guard cards.contains(where: { $0.panel === panel }) else { return }
             if visible { panel.orderFrontRegardless() }
             await NSAnimationContext.runAnimationGroup { context in context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.25; panel.animator().alphaValue = 1 }
-        } catch { model.report(error, fallback: .storageFailed) }
+        } catch is CancellationError { return }
+        catch { model.report(error, fallback: .storageFailed) }
     }
     func edit(_ record: CaptureRecord) {
         guard !model.busy else { return }
@@ -205,6 +213,7 @@ final class CaptureOverlayController {
         updatePointerMonitoring()
         if !value { retiring.forEach { $0.close() }; retiring = [] }
         cards.forEach { if value && editors[$0.id] == nil { $0.panel.orderFrontRegardless() } else { $0.panel.orderOut(nil) } }
+        if value { layout() }
         updatePositionControl()
     }
     private func followPointer() {
@@ -223,7 +232,14 @@ final class CaptureOverlayController {
         updatePointerMonitoring()
         guard let frame = (screen.flatMap { candidate in NSScreen.screens.first { $0 == candidate } } ?? NSScreen.main)?.visibleFrame else { return }
         let capacity = CaptureStackLayout.capacity(heights: cards.map { cardHeight($0.id) }, availableHeight: frame.height - 40, limit: model.visibleCaptures)
-        while cards.count > max(1, capacity) { retire(cards.removeLast().panel, upwards: true) }
+        while cards.count > max(1, capacity) {
+            let card = cards.removeLast()
+            if let record = model.pendingCaptures.first(where: { $0.id == card.id }),
+               !deferredCaptures.contains(where: { $0.id == record.id }) {
+                deferredCaptures.insert(record, at: 0)
+            }
+            retire(card.panel, upwards: true)
+        }
         updatePositionControl()
         NSAnimationContext.runAnimationGroup { context in
             // Longer travel between displays needs more time than rearranging a stack.
@@ -237,6 +253,22 @@ final class CaptureOverlayController {
                 card.panel.animator().setFrame(CGRect(x: CaptureStackLayout.originX(in: frame, width: width, onRight: position.onRight), y: y, width: width, height: height), display: true)
                 y += height + 12
             }
+        }
+        refillIfPossible(frame: frame)
+    }
+    private func refillIfPossible(frame: CGRect) {
+        guard visible, refillTask == nil else { return }
+        deferredCaptures.removeAll { !model.isPending($0) }
+        guard let next = deferredCaptures.first else { return }
+        let heights = cards.map { cardHeight($0.id) } + [cardHeight(next.id)]
+        let capacity = CaptureStackLayout.capacity(heights: heights, availableHeight: frame.height - 40, limit: model.visibleCaptures)
+        guard max(1, capacity) > cards.count else { return }
+        deferredCaptures.removeFirst()
+        refillTask = Task { [weak self] in
+            guard let self else { return }
+            await self.present(next, on: self.screen, append: true)
+            self.refillTask = nil
+            self.layout()
         }
     }
 }
@@ -272,7 +304,11 @@ struct CaptureCardView: View {
     private var imageCard: some View {
         ZStack(alignment: .bottom) {
             interfaceStyle.shape(14).fill(interfaceStyle.isRetro ? AnyShapeStyle(interfaceStyle.palette.surface) : AnyShapeStyle(.regularMaterial))
-            CaptureDragView(image: thumbnail, file: model.captureURL(record), edit: edit, completed: dismiss).padding(8)
+            CaptureDragView(image: thumbnail, file: model.captureURL(record), temporary: model.isPending(record), edit: edit, completed: {
+                if model.isPending(record) {
+                    Task { if await model.discardPendingCapture(record, message: "Capture sent.") { dismiss() } }
+                } else { dismiss() }
+            }).padding(8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if state.hovering {
                 LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
@@ -303,7 +339,7 @@ struct CaptureCardView: View {
                     Button(action: discard) {
                         Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
                             .frame(width: 24, height: 24).background(interfaceStyle.isRetro ? AnyShapeStyle(interfaceStyle.palette.panelHeader) : AnyShapeStyle(.ultraThinMaterial), in: interfaceStyle.shape(12))
-                    }.buttonStyle(.plain).help("Move capture to Trash").accessibilityLabel("Discard capture")
+                    }.buttonStyle(.plain).help(model.isPending(record) ? "Discard capture" : "Move capture to Trash").accessibilityLabel("Discard capture")
                 }
             }.padding(8)
         }
@@ -314,13 +350,17 @@ struct CaptureCardView: View {
             BakerMenuItem("Copy") { Task { _ = await model.copyCapture(record) } }
             BakerMenuItem("Edit", action: edit)
             BakerMenuItem("Save") { Task { if await model.confirmCaptureSaved(record) { dismiss() } } }
-            BakerMenuItem("Save a Copy As…") { model.saveCapture(record) }
+            BakerMenuItem("Save a Copy As…") {
+                model.saveImageFile(model.captureURL(record)) {
+                    if model.isPending(record), await model.discardPendingCapture(record, message: "Image saved.") { dismiss() }
+                }
+            }
             BakerMenuItem("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.captureURL(record)]) }
             BakerMenuItem(position.actionTitle) { position.onRight.toggle() }
             BakerMenuItem.separator
-            BakerMenuItem("Close Preview", action: dismiss)
+            BakerMenuItem("Close Preview") { if model.isPending(record) { discard() } else { dismiss() } }
         }
-        .accessibilityElement(children: .contain).accessibilityLabel("Saved capture, \(record.pixelWidth) by \(record.pixelHeight)")
+        .accessibilityElement(children: .contain).accessibilityLabel("Capture, \(record.pixelWidth) by \(record.pixelHeight)")
     }
     private func action(_ title: String, symbol: String, perform: @escaping () -> Void) -> some View {
         Button(action: perform) { Image(systemName: symbol).frame(width: 31, height: 30).contentShape(Rectangle()) }

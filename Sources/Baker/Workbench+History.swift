@@ -7,7 +7,7 @@ extension Workbench {
         return .init(count: preferences[PreferenceKeys.imageHistoryLimit], days: preferences[PreferenceKeys.imageHistoryDays])
     }
     func adoptCaptureHistory(_ records: [CaptureRecord], formulas: [UUID: SavedFormula]) {
-        let ids = Set(records.map(\.id))
+        let ids = Set((records + pendingCaptures).map(\.id))
         captures = records; savedFormulas = formulas
         formulaResults = formulaResults.filter { ids.contains($0.key) }
         if let id = focusedFormulaID, !ids.contains(id) { focusedFormulaID = nil; formulaInputPending = true }

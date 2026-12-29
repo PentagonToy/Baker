@@ -32,9 +32,9 @@ Allow Accessibility access to use automatic [Scan](scan.md) page turns. You can 
 
 Choose Pix2Text or Texo in **Quick Start → Capture a formula** and download it there after allowing screen recording. You can also manage models in **Settings → Formula**. The model files occupy about 77 MB for Pix2Text and 100 MB for Texo; downloads are compressed. Baker verifies the files before recognition becomes ready. Existing installed models are reused.
 
-Capture previews fit the current display’s usable height. When the stack fills, the oldest preview closes and its saved capture remains in History. Choose **Settings → Capture → Quick previews** to use a fixed limit instead.
+Capture previews fit the current display’s usable height. When the stack fills, older previews wait behind the visible ones. Choose **Settings → Capture → Quick previews** to use a fixed limit instead.
 
-Click **X** on a preview to discard that capture. Its image moves to Trash and its linked formula result leaves History. Saving, dragging or letting a preview leave the stack keeps the saved capture. Closing Baker also keeps saved captures.
+Choose **Save** to keep a capture in your save folder and History. Click **X** to discard an unsaved preview, or drag it to another app without adding it to History. When you quit Baker, choose whether to save or discard any remaining previews.
 
 Choose **Recognise Formula**, drag around one equation and release. Compare **Original** and **Rendered**, then select **LaTeX**, **Markdown**, **Keynote** or **Unicode**. Baker copies the selected format automatically.
 

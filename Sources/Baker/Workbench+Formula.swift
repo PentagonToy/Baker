@@ -13,7 +13,9 @@ extension Workbench {
     func adoptFormulas(_ values: [UUID: SavedFormula]) {
         if savedFormulas != values { historyRevision &+= 1 }
         savedFormulas = values
-        formulaResults = formulaResults.filter { values[$0.key] != nil || $0.value.phase == .recognising }
+        formulaResults = formulaResults.filter { entry in
+            values[entry.key] != nil || pendingCaptures.contains(where: { $0.id == entry.key }) || entry.value.phase == .recognising
+        }
         if let id = focusedFormulaID, values[id] == nil { focusedFormulaID = nil }
     }
     func applyFormulaRetention() {
@@ -137,6 +139,7 @@ extension Workbench {
         }
     }
     func persistFormula(_ id: UUID) {
+        guard !pendingCaptures.contains(where: { $0.id == id }) else { return }
         guard !switchingStorage, let result = formulaResults[id], result.phase == .ready else { return }
         let value = SavedFormula(id: id, originalLatex: result.originalLatex.isEmpty ? result.latex : result.originalLatex,
             latex: result.latex, unicodeOverride: result.unicodeOverride, model: result.model,

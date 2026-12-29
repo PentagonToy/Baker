@@ -5,11 +5,12 @@ import SwiftUI
 struct CaptureDragView: NSViewRepresentable {
     let image: NSImage
     let file: URL
+    var temporary = false
     let edit: () -> Void
     let completed: () -> Void
     func makeNSView(context: Context) -> CaptureDragImageView { CaptureDragImageView() }
     func updateNSView(_ view: CaptureDragImageView, context: Context) {
-        view.image = image; view.file = file; view.edit = edit; view.completed = completed
+        view.image = image; view.file = file; view.temporary = temporary; view.edit = edit; view.completed = completed
         view.needsDisplay = true
     }
 }
@@ -24,6 +25,8 @@ final class CaptureDragImageView: NSView, NSDraggingSource {
         image.draw(in: CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high])
     }
     var file: URL?
+    var temporary = false
+    private var dragDirectory: URL?
     var edit: (() -> Void)?
     var completed: (() -> Void)?
     private var down: NSEvent?
@@ -36,7 +39,20 @@ final class CaptureDragImageView: NSView, NSDraggingSource {
         guard let down, let file, let image, FileManager.default.fileExists(atPath: file.path),
               hypot(event.locationInWindow.x - down.locationInWindow.x, event.locationInWindow.y - down.locationInWindow.y) >= 4 else { return }
         self.down = nil
-        let item = NSDraggingItem(pasteboardWriter: file as NSURL)
+        var dragFile = file
+        if temporary {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("baker-drop-\(UUID().uuidString)", isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                dragFile = directory.appendingPathComponent(file.lastPathComponent)
+                try FileManager.default.copyItem(at: file, to: dragFile)
+                dragDirectory = directory
+            } catch {
+                try? FileManager.default.removeItem(at: directory)
+                return
+            }
+        }
+        let item = NSDraggingItem(pasteboardWriter: dragFile as NSURL)
         let factor = min(bounds.width / image.size.width, bounds.height / image.size.height)
         let size = NSSize(width: image.size.width * factor, height: image.size.height * factor)
         item.setDraggingFrame(CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height), contents: image)
@@ -47,5 +63,7 @@ final class CaptureDragImageView: NSView, NSDraggingSource {
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) { finishDrop(operation) }
     func finishDrop(_ operation: NSDragOperation) {
         if !operation.intersection([.copy, .move, .link]).isEmpty { completed?() }
+        else if let dragDirectory { try? FileManager.default.removeItem(at: dragDirectory) }
+        dragDirectory = nil
     }
 }

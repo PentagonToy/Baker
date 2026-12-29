@@ -25,6 +25,20 @@ final class Flag: @unchecked Sendable {
     let library = CaptureLibrary(directory: root)
     let context = CGContext(data:nil,width:96,height:48,bitsPerComponent:8,bytesPerRow:0,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue)!
     context.setFillColor(CGColor(gray:0.9,alpha:1));context.fill(CGRect(x:0,y:0,width:96,height:48))
+    let pendingStore = CaptureStore(directory: root.appendingPathComponent("pending"))
+    let savedStore = CaptureStore(directory: root.appendingPathComponent("saved"))
+    let pendingCapture = try await pendingStore.add(image: context.makeImage()!).record
+    let pendingURL = pendingStore.directory.appendingPathComponent(pendingCapture.fileName)
+    let initiallySaved = try await savedStore.records()
+    check(initiallySaved.isEmpty && FileManager.default.fileExists(atPath: pendingURL.path), "A pending capture stays out of saved history")
+    let savedCapture = try await savedStore.promote(pendingCapture, source: pendingURL).record
+    let retryCapture = try await savedStore.promote(pendingCapture, source: pendingURL).record
+    let savedRecords = try await savedStore.records()
+    check(savedCapture == retryCapture && savedRecords.count == 1, "A retried save preserves one history record")
+    try await pendingStore.trashCapture(pendingCapture, trash: { try FileManager.default.removeItem(at: $0) })
+    let pendingRecords = try await pendingStore.records()
+    check(pendingRecords.isEmpty && !FileManager.default.fileExists(atPath: pendingURL.path), "Discard removes only the pending copy")
+    check(FileManager.default.fileExists(atPath: savedStore.directory.appendingPathComponent(savedCapture.fileName).path), "The saved copy survives pending cleanup")
     var captures: [StoredCapture] = []
     for _ in 0..<8 { captures.append(try await library.store.add(image: context.makeImage()!)) }
     for capture in captures { _ = try await library.thumbnail(capture.record, protecting: []) }

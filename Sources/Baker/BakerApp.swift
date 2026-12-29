@@ -97,7 +97,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             self.showWorkspace(.formula)
         }
         model.onFormulaReady = { [weak self] id, presentation in
-            guard let self, let record = self.model.captures.first(where: { $0.id == id }) else { return }
+            guard let self, let record = (self.model.captures + self.model.pendingCaptures).first(where: { $0.id == id }) else { return }
             self.quickStart.track(id)
             self.overlays.dismiss(record.id)
             if presentation == .menuBar {
@@ -145,6 +145,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             await self.model.initialLoadTask?.value
             await self.model.historyRefreshTask?.value
             guard !self.terminating else { return }
+            for record in self.model.pendingCaptures.reversed() { self.overlays.show(record) }
             self.continueStartup()
         }
     }
@@ -181,9 +182,27 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !terminating else { return .terminateLater }
+        guard model.pendingOperations.isEmpty else { return .terminateCancel }
+        var savePending = false
+        if !model.pendingCaptures.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = "Save open captures before quitting?"
+            alert.informativeText = "Open capture previews have not been saved."
+            alert.addButton(withTitle: "Save Captures")
+            alert.addButton(withTitle: "Discard Captures")
+            alert.addButton(withTitle: "Cancel")
+            NSApp.activate(ignoringOtherApps: true)
+            let choice = alert.runModal()
+            guard choice != .alertThirdButtonReturn else { return .terminateCancel }
+            savePending = choice == .alertFirstButtonReturn
+        }
         terminating = true
-        automation.stop()
-        Task { [model] in
+        Task { [self, model] in
+            for record in model.pendingCaptures {
+                let completed = savePending ? await model.savePendingCapture(record) : await model.discardPendingCapture(record)
+                if !completed { terminating = false; sender.reply(toApplicationShouldTerminate: false); return }
+            }
+            automation.stop()
             await model.shutdown()
             sender.reply(toApplicationShouldTerminate: true)
         }
@@ -360,7 +379,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             item("Open Clipboard Image", #selector(pasteImage), symbol: "clipboard", custom: "clipboard-image", enabled: available),
             item("Read Clipboard Image Text", #selector(readClipboard), symbol: "text.viewfinder", custom: "clipboard-text", enabled: available),
             item("Capture History", #selector(showHistory), symbol: "photo.stack", custom: "capture-history"),
-            item("Last Capture", #selector(showPreview), symbol: "photo", enabled: !model.captures.isEmpty),
+            item("Last Capture", #selector(showPreview), symbol: "photo", enabled: !model.captures.isEmpty || !model.pendingCaptures.isEmpty),
             item("Last Text Result", #selector(showResult), symbol: "doc.text", enabled: !model.text.isEmpty && !model.busy),
             item("Last Export", #selector(showExport), symbol: "doc", enabled: model.exportURL != nil || model.isConvertingPDF),
             item("Open Capture Folder", #selector(openCaptureFolder), symbol: "folder", custom: "files-open")
@@ -454,7 +473,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     @objc private func quit() { NSApp.terminate(nil) }
 
     @objc private func showPreview() {
-        if let record = model.captures.first { overlays.show(record) }
+        if let record = (model.captures + model.pendingCaptures).max(by: { $0.createdAt < $1.createdAt }) { overlays.show(record) }
     }
     @objc private func openCaptureFolder() { model.revealCaptures() }
     @objc private func showHistory() {

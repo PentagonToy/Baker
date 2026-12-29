@@ -5,7 +5,7 @@ Choose a capture action from Baker’s menu-bar icon. Drag to select an area; Es
 | Action | Result |
 | --- | --- |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-all-dark.svg"><img src="../../others/assests/symbols/capture-all.svg" width="22" alt="All"></picture> Capture Display | Captures the monitor containing the pointer without dragging |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-area-dark.svg"><img src="../../others/assests/symbols/capture-area.svg" width="22" alt="Area"></picture> Capture Area | Saves an image and shows a thumbnail at the bottom left |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-area-dark.svg"><img src="../../others/assests/symbols/capture-area.svg" width="22" alt="Area"></picture> Capture Area | Shows an image preview at the bottom left |
 | Capture Window… | Captures one selected application window without surrounding desktop content |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-scroll-dark.svg"><img src="../../others/assests/symbols/capture-scroll.svg" width="22" alt="Scrolling"></picture> Capture Scrolling Area | Joins a page as you scroll down |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-text-dark.svg"><img src="../../others/assests/symbols/capture-text.svg" width="22" alt="Text"></picture> Copy Text from Screen | Saves the source and recognises text without a thumbnail |
@@ -15,9 +15,9 @@ Text copies automatically when **Settings → Capture → Copy recognised text**
 
 Image thumbnails fit without cropping. They first appear on the captured display and then follow the pointer to the active monitor. Use the arrow on the topmost preview to move the stack to the opposite edge. Baker remembers the chosen side. The stack moves gently between displays and stays in place during a drag.
 
-Hover over an image thumbnail to copy, save, pin or recognise it. Scroll through a pinned image and pinch to zoom. **Save** confirms the file in the capture folder and closes the thumbnail. For another destination, use **Save a Copy As…** in the context menu.
+Hover over an image thumbnail to copy, save, pin or recognise it. Scroll through a pinned image and pinch to zoom. **Save** adds the image to the capture folder and History, then closes the thumbnail. For another destination, use **Save a Copy As…** in the context menu.
 
-A successful drop closes its thumbnail and keeps the file. A cancelled or rejected drop keeps the thumbnail. Click **X** to move the capture to Trash and remove its linked formula result from History.
+A successful drop closes an unsaved thumbnail without adding it to History. A cancelled or rejected drop keeps the thumbnail. Click **X** to discard an unsaved capture. For an existing History image, **X** moves the saved file to Trash. When Baker quits, choose whether to save or discard open captures. Previews left by an unexpected termination reopen when Baker starts again.
 
 In **Settings → Capture**, enable **Hide desktop icons** to exclude Finder’s desktop icons from images, scrolling captures and recordings. Your desktop stays unchanged; open Finder windows remain visible.
 
@@ -33,7 +33,7 @@ Select the content and use the grid and handles to adjust the area, then choose 
 
 The compact controls show captured pixel dimensions, with a small overview beside the selection. Saved and copied images retain the capture’s pixel dimensions. The overview is reduced for display.
 
-Choose **Auto Scroll** to start scrolling the selected content immediately. It requires control permission and leaves the pointer in place. **Pause** returns to manual scrolling. Reaching the bottom after scrolling finishes the capture. If scrolling does not start or alignment fails, Baker pauses so you can scroll manually. Switching or moving windows also pauses automatic input. Keep the captured content visible. At the image or five-minute limit, Baker saves the accepted portion.
+Choose **Auto Scroll** to start scrolling the selected content immediately. It requires control permission and leaves the pointer in place. **Pause** returns to manual scrolling. Reaching the bottom after scrolling finishes the capture. If scrolling does not start or alignment fails, Baker pauses so you can scroll manually. Switching or moving windows also pauses automatic input. Keep the captured content visible. At the image or five-minute limit, Baker finishes with the accepted portion.
 
 ## Formula results
 

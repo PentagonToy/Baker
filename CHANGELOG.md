@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep image captures in temporary previews until you choose Save. Discarding or dragging a preview does not add it to Capture History, and Baker offers to save open previews when you quit.
 - Choose Retro or Modern in Appearance. The redesigned Files and Formula views make it easier to import images, PDFs, and web content.
 - Capture formulas from the menu bar and review the result there. Previews support more maths and chemistry notation and preserve spacing in units and labels.
 - Find area, formula, text, and scrolling captures at the top of the default menu. Finish scrolling captures and control active scans, recordings, and file jobs from the menu bar.

@@ -97,6 +97,12 @@ actor CaptureStore {
         let record = try archive.add(source: file, asFormula: asFormula)
         return StoredCapture(record: record, thumbnail: try archive.thumbnail(for: record))
     }
+    func promote(_ record: CaptureRecord, source: URL) throws -> StoredCapture {
+        try Task.checkCancellation()
+        let archive = try opened()
+        let saved = try archive.add(source: source, preserving: record)
+        return StoredCapture(record: saved, thumbnail: try archive.thumbnail(for: saved))
+    }
     func add(image: CGImage, asFormula: Bool = false) throws -> StoredCapture {
         try Task.checkCancellation()
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("baker-capture-\(UUID().uuidString).png")

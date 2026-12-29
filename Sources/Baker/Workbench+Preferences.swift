@@ -22,6 +22,9 @@ extension Workbench {
     @discardableResult
     func changeStorageDirectory(_ proposed: URL) async -> Bool {
         guard !busy, !filesInbox.running, !shuttingDown else { return false }
+        guard pendingCaptures.isEmpty else {
+            report(BakerError(message: "Save or discard the open captures before changing the save folder.", code: .invalidState)); return false
+        }
         guard canChangeStorage?() != false else { report(BakerError(message: "Close the capture editor before changing the save folder.", code: .invalidState)); return false }
         let directory = proposed.standardizedFileURL.resolvingSymlinksInPath()
         guard directory.isFileURL else { report(BakerError(message: "Choose a folder on this Mac or in Finder.", code: .invalidInput)); return false }

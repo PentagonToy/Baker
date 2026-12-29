@@ -82,7 +82,7 @@ struct FormulaResultCard: View {
                         .buttonStyle(BakerButtonStyle(prominent: true)).tint(interfaceStyle.palette.accent).fixedSize()
                 }
             } else {
-                Text(result.phase == .recognising ? "The selected format will copy automatically." : "The original capture is saved in history.")
+                Text(result.phase == .recognising ? "The selected format will copy automatically." : (model.isPending(record) ? "Save the capture to keep it in history." : "The original capture is saved in history."))
                     .font(BakerTypography.supporting).foregroundStyle(.secondary)
             }
         }

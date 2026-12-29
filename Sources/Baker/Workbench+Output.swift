@@ -72,7 +72,7 @@ extension Workbench {
         guard let imageURL else { return }
         saveImageFile(imageURL)
     }
-    func saveImageFile(_ imageURL: URL) {
+    func saveImageFile(_ imageURL: URL, completed: (() async -> Void)? = nil) {
         guard !busy, !shuttingDown else { return }
         let panel = NSSavePanel(); panel.directoryURL = storageDirectory
         panel.nameFieldStringValue = imageURL.lastPathComponent
@@ -82,7 +82,10 @@ extension Workbench {
             busy = true; status = "Saving image…"
             Task {
                 defer { busy = false }
-                do { try await fileExports.save(source: imageURL, destination: destination); if !shuttingDown { status = "Image saved." } }
+                do {
+                    try await fileExports.save(source: imageURL, destination: destination)
+                    if !shuttingDown { status = "Image saved."; await completed?() }
+                }
                 catch is CancellationError { status = "Save cancelled." }
                 catch { report(error, fallback: .exportFailed) }
             }

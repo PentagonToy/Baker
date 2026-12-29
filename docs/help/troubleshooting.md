@@ -31,4 +31,4 @@ Check the reported error. Baker preserves existing images and names any temporar
 
 ## A thumbnail remains after dragging
 
-The destination must accept the drop before Baker closes its thumbnail. Cancelled or rejected drops leave it available. Its image remains in the save folder.
+The destination must accept the drop before Baker closes its thumbnail. Cancelled or rejected drops leave it available. An unsaved capture is not added to the save folder or History after a successful drop.

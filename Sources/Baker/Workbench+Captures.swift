@@ -4,28 +4,33 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension Workbench {
-    func captureURL(_ record: CaptureRecord) -> URL { captureStore.directory.appendingPathComponent(record.fileName) }
+    func isPending(_ record: CaptureRecord) -> Bool { pendingCaptures.contains { $0.id == record.id } }
+    func captureURL(_ record: CaptureRecord) -> URL {
+        (isPending(record) ? pendingStore.directory : captureStore.directory).appendingPathComponent(record.fileName)
+    }
     func originalPreview(_ record: CaptureRecord) async throws -> NSImage {
-        let store = captureStore
+        let store = isPending(record) ? pendingStore : captureStore
         let raster = try await store.preview(record)
-        guard captureStore === store, !Task.isCancelled else { throw CancellationError() }
+        guard (captureStore === store || pendingStore === store), !Task.isCancelled else { throw CancellationError() }
         return NSImage(cgImage: raster, size: .zero)
     }
     func vectorImage(_ record: CaptureRecord) async throws -> NSImage {
-        let store = captureStore, vector = try await store.vector(record)
-        guard captureStore === store, !Task.isCancelled else { throw CancellationError() }
+        let store = isPending(record) ? pendingStore : captureStore, vector = try await store.vector(record)
+        guard (captureStore === store || pendingStore === store), !Task.isCancelled else { throw CancellationError() }
         guard let image = NSImage(data: vector.data) else { throw BakerError(message: "The saved vector could not be opened.", code: .previewFailed) }
         return image
     }
     func cachedThumbnail(_ id: UUID) -> NSImage? { library.cachedThumbnail(id) }
     func thumbnail(_ record: CaptureRecord) async throws -> NSImage {
-        try await library.thumbnail(record, protecting: Set([activeCaptureID, focusedFormulaID].compactMap { $0 }))
+        if isPending(record) { return NSImage(cgImage: try await pendingStore.thumbnail(record), size: .zero) }
+        return try await library.thumbnail(record, protecting: Set([activeCaptureID, focusedFormulaID].compactMap { $0 }))
     }
     func searchCaptures(_ query: String) async throws -> Set<UUID> { try await captureStore.search(query) }
     func revealCaptures() { NSWorkspace.shared.open(captureStore.directory) }
     func copyCapture(_ record: CaptureRecord) async -> Bool { await copyImageFile(captureURL(record)) }
     func discardCapture(_ record: CaptureRecord) async -> Bool {
         guard !shuttingDown, !switchingStorage else { return false }
+        if isPending(record) { return await discardPendingCapture(record) }
         let source = captureStore
         if activeCaptureID == record.id { await recognitionFlow.close() }
         await library.flushHistory()
@@ -40,9 +45,43 @@ extension Workbench {
         } catch { report(error, fallback: .storageFailed); return false }
     }
     func confirmCaptureSaved(_ record: CaptureRecord) async -> Bool {
+        if isPending(record) { return await savePendingCapture(record) }
         do {
             _ = try await captureStore.thumbnail(record)
             status = "Saved to \(captureURL(record).deletingLastPathComponent().path)."
+            return true
+        } catch { report(error, fallback: .storageFailed); return false }
+    }
+    func discardPendingCapture(_ record: CaptureRecord, message: String = "Capture discarded.") async -> Bool {
+        guard isPending(record), pendingOperations.insert(record.id).inserted else { return false }
+        defer { pendingOperations.remove(record.id) }
+        do {
+            if activeCaptureID == record.id { await recognitionFlow.close() }
+            try await pendingStore.trashCapture(record, trash: { try FileManager.default.removeItem(at: $0) })
+            pendingCaptures.removeAll { $0.id == record.id }
+            formulaResults.removeValue(forKey: record.id)
+            if focusedFormulaID == record.id { focusedFormulaID = nil; formulaInputPending = true }
+            if activeCaptureID == record.id {
+                activeCaptureID = nil; imageURL = nil; image = nil
+                text = ""; latex = ""; unicode = ""; unicodeMessage = ""
+            }
+            status = message
+            return true
+        } catch { report(error, fallback: .storageFailed); return false }
+    }
+    func savePendingCapture(_ record: CaptureRecord) async -> Bool {
+        guard isPending(record), pendingOperations.insert(record.id).inserted else { return false }
+        defer { pendingOperations.remove(record.id) }
+        do {
+            let stored = try await captureStore.promote(record, source: pendingStore.directory.appendingPathComponent(record.fileName))
+            captures = try await captureStore.records(); historyRevision &+= 1
+            library.remember(stored, records: captures)
+            try await pendingStore.trashCapture(record, trash: { try FileManager.default.removeItem(at: $0) })
+            pendingCaptures.removeAll { $0.id == record.id }
+            if activeCaptureID == record.id { activeCaptureID = stored.record.id; imageURL = captureURL(stored.record) }
+            persistFormula(stored.record.id)
+            status = "Capture saved."
+            historyNeedsMaintenance = true
             return true
         } catch { report(error, fallback: .storageFailed); return false }
     }
@@ -121,15 +160,22 @@ extension Workbench {
         historyNeedsMaintenance = true
     }
     func saveEditedCapture(_ image: CGImage, vector: CaptureSVG? = nil, replacing record: CaptureRecord) async throws -> CaptureRecord {
-        guard !busy, !shuttingDown else { throw BakerError(message: "Wait for the current operation before saving edits.", code: .invalidState) }
+        guard !busy, !shuttingDown, !pendingOperations.contains(record.id) else {
+            throw BakerError(message: "Wait for the current operation before saving edits.", code: .invalidState)
+        }
         busy = true; defer { busy = false }
         await flushFormulaHistory()
         let stored: StoredCapture
-        if let vector { stored = try await captureStore.replace(vector: vector, record: record) }
-        else { stored = try await captureStore.replace(image: image, record: record) }
+        let store = isPending(record) ? pendingStore : captureStore
+        if let vector { stored = try await store.replace(vector: vector, record: record) }
+        else { stored = try await store.replace(image: image, record: record) }
         savedFormulas.removeValue(forKey: record.id); formulaResults.removeValue(forKey: record.id)
         if focusedFormulaID == record.id { focusedFormulaID = nil }
-        try await accept(stored, notify: false)
+        if store === pendingStore {
+            if let index = pendingCaptures.firstIndex(where: { $0.id == record.id }) { pendingCaptures[index] = stored.record }
+            let url = captureURL(stored.record)
+            imageURL = url; self.image = NSImage(contentsOf: url); activeCaptureID = stored.record.id
+        } else { try await accept(stored, notify: false) }
         if copyCapturedImages { _ = await copyCapture(stored.record) }
         status = "Capture overwritten. Previous OCR result removed."
         return stored.record
@@ -143,6 +189,17 @@ extension Workbench {
         let stored = try await captureStore.add(image: image, asFormula: asFormula)
         try await accept(stored, notify: notify, previewScreen: previewScreen)
     }
+    func prepareCapture(_ image: CGImage, previewScreen: NSScreen?) async throws {
+        let stored = try await pendingStore.add(image: image)
+        pendingCaptures.insert(stored.record, at: 0)
+        let url = captureURL(stored.record)
+        imageURL = url
+        self.image = NSImage(contentsOf: url)
+        activeCaptureID = stored.record.id
+        text = ""; latex = ""; unicode = ""; unicodeMessage = ""; format = .text
+        status = "Capture ready."
+        onImageReady?(stored.record, previewScreen)
+    }
     func pasteImage(recogniseText: Bool = false) {
         guard !busy, !shuttingDown else { return }
         formulaCapturePending = false
@@ -153,7 +210,8 @@ extension Workbench {
         busy = true; status = "Saving clipboard image…"
         importTask = Task {
             do {
-                try await importImage(cgImage, notify: !recogniseText)
+                if recogniseText { try await importImage(cgImage, notify: false) }
+                else { try await prepareCapture(cgImage, previewScreen: nil) }
                 busy = false; importTask = nil
                 if recogniseText { recognise(formula: false) }
             } catch {
@@ -192,10 +250,11 @@ extension Workbench {
                 self.importTask = Task {
                     defer { self.importTask = nil }
                     do {
-                        try await self.importImage(
-                            frame.image, notify: action == .image,
-                            asFormula: action == .formula || action == .unicode, previewScreen: frame.region.screen
-                        )
+                        if action == .image { try await self.prepareCapture(frame.image, previewScreen: frame.region.screen) }
+                        else {
+                            try await self.importImage(frame.image, notify: false,
+                                asFormula: action == .formula || action == .unicode, previewScreen: frame.region.screen)
+                        }
                         if !window && !scrolling && !fullScreen && !reuseArea, let area = RepeatCaptureArea(region: frame.region) {
                             area.save(defaults: self.preferences.defaults); self.previousArea = area
                         }
