@@ -6,7 +6,7 @@ Choose a capture action from Baker’s menu-bar icon. Drag to select an area; Es
 | --- | --- |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-all-dark.svg"><img src="../../others/assets/symbols/capture-all.svg" width="22" alt="All"></picture> Capture Display | Captures the monitor containing the pointer without dragging |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-area-dark.svg"><img src="../../others/assets/symbols/capture-area.svg" width="22" alt="Area"></picture> Capture Area | Shows an image preview at the bottom left |
-| Pick Color | Magnifies the area under the pointer. Click a pixel to copy its sRGB colour as a hex value such as `#0080FF`. Escape preserves the clipboard. No image is saved. |
+| Pick Color | Magnifies the area under the pointer. Click a pixel to copy its sRGB colour as a hex value such as `#0080FF`. Click the colour swatch or hex value beside Pick Color to copy it again until Baker quits. Escape preserves the previous colour and clipboard. No image is saved. |
 | Capture Window… | Captures one selected application window without surrounding desktop content |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-scroll-dark.svg"><img src="../../others/assets/symbols/capture-scroll.svg" width="22" alt="Scrolling"></picture> Capture Scrolling Area | Joins a page as you scroll down |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-text-dark.svg"><img src="../../others/assets/symbols/capture-text.svg" width="22" alt="Text"></picture> Copy Text from Screen | Saves the source and recognises text without a thumbnail |

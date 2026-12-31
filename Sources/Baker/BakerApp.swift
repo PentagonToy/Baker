@@ -38,6 +38,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     private let formulaPanel = FormulaMenuBarPanel()
     private var samplingColor = false
     private var colorReceipt: NSPanel?
+    private var lastSample: (color: NSColor, hex: String)?
     private lazy var overlays = CaptureOverlayController(model: model)
     private let windows = WorkspaceWindows()
     private let settingsState = SettingsState()
@@ -383,7 +384,15 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
 
     private func menuCommand(_ id: String, title: String, available: Bool) -> NSMenuItem? {
         switch id {
-        case "pickColor": return item(title, #selector(pickColor), symbol: "eyedropper", enabled: available, shortcut: "color")
+        case "pickColor":
+            let entry = item(title, #selector(pickColor), symbol: "eyedropper", enabled: available, shortcut: "color")
+            if let sample = lastSample {
+                ColorMenuRow.install(on: entry, shortcut: shortcuts.bindings["color"]?.displayLabel,
+                                     color: sample.color, hex: sample.hex) { [weak self] in
+                    self?.copyLastColor()
+                }
+            }
+            return entry
         case "captureRegion": return item(title, #selector(captureRegion), symbol: "viewfinder", custom: "capture-area", enabled: available, shortcut: "area")
         case "captureText": return item(title, #selector(captureText), symbol: "text.viewfinder", custom: "capture-text", enabled: available, shortcut: "text")
         case "captureFormula": return item(title, #selector(captureFormula), symbol: "sum", custom: "capture-formula", enabled: available, shortcut: "formula")
@@ -430,10 +439,21 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             guard !terminating, let color = await NSColorSampler().sample(), !terminating else { return }
             do {
                 guard let hex = try model.clipboardFlow.copySampledColor(color) else { return }
+                let rgb = color.usingColorSpace(.sRGB) ?? color
+                lastSample = (rgb, hex)
                 model.playCaptureFeedback(success: true)
-                showColorReceipt(color, hex: hex)
+                showColorReceipt(rgb, hex: hex)
             } catch { model.report(error) }
         }
+    }
+
+    private func copyLastColor() {
+        guard let sample = lastSample else { return }
+        do {
+            try model.clipboardFlow.copyText(sample.hex)
+            dismissColorReceipt()
+            showColorReceipt(sample.color, hex: sample.hex)
+        } catch { model.report(error) }
     }
 
     private func showColorReceipt(_ color: NSColor, hex: String) {

@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.1.7 — 2026-12-31
 
 - Keep image captures in temporary previews until you choose Save. Discarding or dragging a preview does not add it to Capture History, and Baker offers to save open previews when you quit.
 - Choose Retro or Broadsheet in Appearance. Switch tools on the left, import files, web pages or clipboard images from one place, and preview the copy format before capturing an equation.
 - Capture formulas from the menu bar and review the result there. Previews support more maths and chemistry notation and preserve spacing in units and labels.
-- Choose **Pick Color** and click a pixel to copy its hex value. Assign a shortcut in Settings to sample colours from any app.
+- Choose **Pick Color** and click a pixel to copy its hex value. Assign a shortcut in Settings, and click the latest colour in the menu to copy it again.
 - Find area, formula, text, and scrolling captures at the top of the default menu. Finish scrolling captures and control active scans, recordings, and file jobs from the menu bar.
 - Choose whether full-display captures include the menu bar in Settings → Capture.
 - Use command-specific CLI help, relative paths, and single-field output. Choose a provider for one PDF conversion and see which provider completed it.
