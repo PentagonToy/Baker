@@ -11,7 +11,7 @@ Baker is a macOS menu-bar app for screenshots, recording, text and formula recog
 
 **[Download Baker for Mac (.dmg)](https://github.com/PentagonToy/Baker/releases/download/v0.1.7/Baker-0.1.7-arm64.dmg)**
 
-Apple Silicon · macOS 26.0 or later · Stable version 0.1.6
+Apple Silicon · macOS 26.0 or later · Stable version 0.1.7
 
 [Website and guide](https://pentagontoy.github.io/Baker/) · [Getting started](docs/help/getting-started.md) · [Changelog](CHANGELOG.md)
 
