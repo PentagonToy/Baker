@@ -1,13 +1,12 @@
 # Appearance
 
-Choose **Retro** or **Modern** in **Settings → General → Appearance**. Retro is the default. It uses square controls and in-window menus, ruled panels, monospaced headings and labels, and wheat accents. Modern keeps Baker’s rounded controls and charcoal palette. Both styles work with the System, Light, and Dark colour settings.
+Choose an interface style in **Settings → General → Appearance**. The two previews show the same equation as source text and as typeset maths. Choosing a style changes the workspace and settings immediately. It leaves your formula copy format unchanged.
 
-| Role | Modern light | Modern dark | Retro light | Retro dark |
-| --- | --- | --- | --- | --- |
-| Background | `#F5F5F4` | `#17181B` | `#F5EFE4` | `#182129` |
-| Panel | `#FCFCFB` | `#202126` | `#FFFAF1` | `#24313D` |
-| Accent | `#8B581F` | `#EFBE76` | `#805018` | `#E7B76B` |
+| Style | What you see |
+| --- | --- |
+| Retro (default) | Monospaced text, square controls and a solid highlight on the selected tab |
+| Broadsheet | Serif headings, fine rules, paper tones and an underline on the selected tab |
 
-Modern uses system sans-serif type, neutral selection, and subtly rounded surfaces. Retro uses monospaced labels, solid rules, and square controls. In both styles, a highlighted edge shows where a file can be dropped.
+If you used Modern, Baker opens in Broadsheet after the update. You can switch back and forth between Retro and Broadsheet at any time.
 
-The style takes effect in open Baker windows. Captured images, saved recordings, and annotation colours keep their original colours.
+Use **Color mode** to follow the system or choose Light or Dark independently of the style. Your captures, recordings and annotation colours stay the same.

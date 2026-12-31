@@ -30,7 +30,7 @@ extension BakerError.Recovery {
 struct BakerSettings: View {
     @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var model: Workbench
-    @ObservedObject var shortcuts: CaptureShortcuts
+    let shortcuts: CaptureShortcuts
     let showQuickStart: () -> Void
     @StateObject private var state: SettingsState
     init(model: Workbench, shortcuts: CaptureShortcuts, showQuickStart: @escaping () -> Void,
@@ -45,65 +45,81 @@ struct BakerSettings: View {
 
     @AppStorage(PreferenceKeys.appearance) private var appearance
     @AppStorage(PreferenceKeys.interfaceStyle) private var savedInterfaceStyle
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 5) {
-                ForEach(SettingsPage.allCases, id: \.self) { page in
-                    Button { state.page = page } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: page.symbol).font(.system(size: 15, weight: .regular)).frame(width: 20, height: 20)
-                            Text(page.rawValue).lineLimit(1)
-                        }.font(interfaceStyle.chromeFont(size: 13, weight: .medium))
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).frame(height: 42)
-                            .bakerNavigationSelection(state.page == page)
-                    }.buttonStyle(.plain).accessibilityAddTraits(state.page == page ? .isSelected : [])
-                }
-                Spacer()
-                HStack(spacing: 10) {
-                    if let icon = BakerImages.appIcon(dark: colorScheme == .dark) { Image(nsImage: icon).resizable().scaledToFit().frame(width: 36, height: 36) }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Baker").font(interfaceStyle.sectionFont)
-                        Text("Version " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Development")).font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
-                    }
-                }.padding(10)
-            }.padding(12).frame(width: 184).background(interfaceStyle.palette.sidebar)
-                .bakerSidebarRule()
+            sidebar
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 24) {
                     Text(state.page.rawValue).font(interfaceStyle.title)
                         .frame(maxWidth: .infinity, alignment: .leading).bakerHeadingRule()
                         .accessibilityAddTraits(.isHeader)
                     content.transaction { $0.animation = nil }
-                    Spacer(minLength: 0)
-                }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
-            }.id(state.page).frame(minWidth: 0, maxWidth: .infinity)
-        }.buttonStyle(BakerButtonStyle()).onChange(of: appearance) { _ in BakerAppearance.apply(defaults: model.preferences.defaults) }.font(interfaceStyle.bodyFont).tint(interfaceStyle.palette.accent).foregroundStyle(interfaceStyle.palette.ink).background(interfaceStyle.palette.background).frame(minWidth: 780, minHeight: 560)
+                }
+                .frame(maxWidth: 720, alignment: .leading)
+                .padding(interfaceStyle.workspaceInset)
+                .frame(maxWidth: .infinity)
+            }
+            .id(state.page)
+        }
+        .buttonStyle(BakerButtonStyle())
+        .onChange(of: appearance) { BakerAppearance.apply(defaults: model.preferences.defaults) }
+        .font(interfaceStyle.bodyFont)
+        .tint(interfaceStyle.palette.accent)
+        .foregroundStyle(interfaceStyle.palette.ink)
+        .background(interfaceStyle.palette.background)
+        .frame(minWidth: 780, minHeight: 560)
     }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(SettingsPage.allCases, id: \.self) { page in
+                Button { state.page = page } label: {
+                    Label(page.rawValue, systemImage: page.symbol)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 20).frame(height: 40)
+                        .contentShape(Rectangle())
+                        .bakerNavigationSelection(state.page == page)
+                }
+                .accessibilityAddTraits(state.page == page ? .isSelected : [])
+            }
+            Spacer(minLength: 16)
+            Button(action: showQuickStart) {
+                Label("Quick Start…", systemImage: "book.closed")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20).frame(height: 40)
+                    .contentShape(Rectangle())
+            }
+            Text("Baker " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Development"))
+                .font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                .padding(.horizontal, 20)
+        }
+        .labelStyle(BakerToolbarLabelStyle())
+        .buttonStyle(.plain)
+        .font(interfaceStyle.controlFont)
+        .padding(.vertical, 20).frame(width: 176)
+        .background(interfaceStyle.palette.sidebar)
+        .bakerSidebarRule()
+    }
+
     @ViewBuilder private var content: some View {
         switch state.page {
         case .general:
-            card("Appearance") {
+            BakerSettingsSection(title: "Appearance") {
                 BakerStylePicker(selection: Binding(
                     get: { BakerInterfaceStyle(saved: savedInterfaceStyle) },
                     set: { savedInterfaceStyle = $0.rawValue }
                 ))
                 HStack {
-                    Text("Theme"); Spacer()
-                    BakerDropdown(title: "Theme", selection: $appearance,
-                        choices: [("System", "system"), ("Light", "light"), ("Dark", "dark")], width: 160)
-                }.frame(minHeight: 30)
+                    Text("Color mode"); Spacer()
+                    BakerSegmentedPicker(title: "Color mode", selection: $appearance,
+                        choices: [("System", "system"), ("Light", "light"), ("Dark", "dark")]).frame(width: 264, height: 32)
+                }.frame(minHeight: 32)
             }
-            card("Startup") { LaunchAtLoginSettings(controller: model.launchAtLogin) }
-            card("Updates") { AppUpdatesSettings(updates: model.updates) }
-            HStack {
-                Label("Quick Start", systemImage: "sparkles").font(interfaceStyle.sectionFont)
-                Spacer()
-                Button("Open Guide…", action: showQuickStart)
-            }.padding(.horizontal, 2)
+            BakerSettingsSection(title: "Startup") { LaunchAtLoginSettings(controller: model.launchAtLogin) }
+            BakerSettingsSection(title: "Updates") { AppUpdatesSettings(updates: model.updates) }
         case .capture:
-            card("Capture behavior") {
+            BakerSettingsSection(title: "Capture behavior") {
                 toggle("Include menu bar in display captures", value: $model.includeMenuBar)
                     .help("Applies to Capture Display. The Dock is still included.")
                 toggle("Hide desktop icons", value: $model.hideDesktopIcons)
@@ -112,18 +128,18 @@ struct BakerSettings: View {
                     Text("Quick previews"); Spacer()
                     BakerDropdown(title: "Quick previews", selection: $model.visibleCaptures,
                         choices: [("Fit to Screen", 0)] + (1...5).map { (String($0), $0) }, width: 160)
-                }.frame(minHeight: 30).help("When the preview stack fills, the oldest closes. Saved captures remain in History.")
+                }.frame(minHeight: 32).help("Older unsaved previews reappear when there’s room in the stack.")
             }
-            card("Clipboard & text") {
+            BakerSettingsSection(title: "Clipboard & text") {
                 toggle("Copy captured images", value: $model.copyCapturedImages)
                 toggle("Copy recognised text", value: $model.copyRecognisedText)
                 toggle("Open text editor after recognition", value: $model.showResults)
-                Text("Formulas copy your selected format and open in the workspace.").font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                Text("The formula shortcut copies the selected format and shows a menu bar preview.").font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
             }
             OCRLanguageSettings(selection: model.selectedOCRLanguages, setLanguage: model.setOCRLanguage)
-            card("Screen Recording") { ScreenRecordingPermissionView(permission: model.screenRecordingPermission, busy: model.busy, reopen: { model.onReopen?() }) }
+            BakerSettingsSection(title: "Screen Recording") { ScreenRecordingPermissionView(permission: model.screenRecordingPermission, busy: model.busy, reopen: { model.onReopen?() }) }
         case .storage:
-            card("Save location") {
+            BakerSettingsSection(title: "Save location") {
                 Text(model.storageDirectory.path.replacingOccurrences(of: NSHomeDirectory() + "/", with: "~/"))
                     .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(model.storageDirectory.path)
                 HStack {
@@ -134,7 +150,7 @@ struct BakerSettings: View {
                 Text("Captures, recordings, PDF exports and history.").font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
             }
             HistorySettings(model: model, confirmFormulaClear: $state.confirmFormulaClear)
-            card("Maintenance") {
+            BakerSettingsSection(title: "Maintenance") {
                 HStack {
                     Text("Preview caches")
                     Spacer()
@@ -152,12 +168,12 @@ struct BakerSettings: View {
                 }
             }.disabled(model.busy)
         case .shortcuts:
-            card("Capture and record") { CaptureShortcutSettings(shortcuts: shortcuts) }
+            BakerSettingsSection(title: "Capture and record") { CaptureShortcutSettings(shortcuts: shortcuts) }
         case .menu:
             MenuLayoutSettings(preferences: model.preferences.defaults)
         case .formula:
             FormulaSetupView(setup: model.formulaSetup).disabled(model.busy)
-            card("Unicode maths") {
+            BakerSettingsSection(title: "Unicode maths") {
                 HStack {
                     Text("Font"); Spacer()
                     BakerDropdown(title: "Font", selection: $model.mathFont,
@@ -173,7 +189,7 @@ struct BakerSettings: View {
             OCRPluginSettings(plugins: model.plugins, busy: model.busy)
             LocalUsageSettings(usage: model.usage, busy: model.busy)
         case .advanced:
-            card("Offline Model") {
+            BakerSettingsSection(title: "Offline Model") {
                 PDFEngineSetupView(setup: model.pdfEngineSetup, inUse: model.busy, embedded: true)
             }
             DisclosureGroup("Developer overrides") {
@@ -189,9 +205,6 @@ struct BakerSettings: View {
 
         }
     }
-    private func card<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        BakerSettingsSection(title: title, content: content)
-    }
     private func toggle(_ title: String, value: Binding<Bool>) -> some View {
         Toggle(isOn: value) { Text(title).fixedSize(horizontal: false, vertical: true) }
             .toggleStyle(BakerToggleStyle(trailing: true))
@@ -202,7 +215,6 @@ struct BakerSettings: View {
             TextField("Not configured", text: value).bakerField().font(.system(size: 13, design: .monospaced)).frame(minWidth: 0, maxWidth: .infinity).help(value.wrappedValue)
         }
     }
-    private func open(_ address: String) { if let url = URL(string: address) { NSWorkspace.shared.open(url) } }
 }
 
 @MainActor

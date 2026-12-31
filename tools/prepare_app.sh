@@ -89,9 +89,9 @@ for model_folder in "$app/Contents/Resources/Runtime/mfr" "$app/Contents/Resourc
     [[ ! -d "$model_folder" ]] || rm -rf -- "$model_folder"
 done
 mkdir -p "$app/Contents/Resources/BakerIcons" "$app/Contents/Resources/BakerSymbols"
-for asset in "$source_dir"/others/assests/icons/*.svg(N); do cp "$asset" "$app/Contents/Resources/BakerIcons/"; done
-for asset in "$source_dir"/others/assests/symbols/*.svg(N); do cp "$asset" "$app/Contents/Resources/BakerSymbols/"; done
-icon_source="$source_dir/others/assests/icons/baker_icon_light.svg"
+for asset in "$source_dir"/others/assets/icons/*.svg(N); do cp "$asset" "$app/Contents/Resources/BakerIcons/"; done
+for asset in "$source_dir"/others/assets/symbols/*.svg(N); do cp "$asset" "$app/Contents/Resources/BakerSymbols/"; done
+icon_source="$source_dir/others/assets/icons/baker_icon_light.svg"
 icon_output="$output_root/Baker.iconset"
 if [[ ! -f "$output_root/Baker.icns" || "$icon_source" -nt "$output_root/Baker.icns" || "$source_dir/tools/render_icons.swift" -nt "$output_root/Baker.icns" ]]; then
     swift "$source_dir/tools/render_icons.swift" "$icon_source" "$icon_output"

@@ -4,7 +4,7 @@ Stable version **0.1.6** · [Download for Mac (.dmg)](https://github.com/Pentago
 
 **A keen eye. A fresh result.**
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../others/assests/banner/baker_banner_dark.svg"><img src="../others/assests/banner/baker_banner_light.svg" alt="Baker — Capture. Recognise. Create."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../others/assets/banner/baker_banner_dark.svg"><img src="../others/assets/banner/baker_banner_light.svg" alt="Baker — Capture. Recognise. Create."></picture>
 
 Capture a screen region, recognise text or equations, and paste the result into your work. Baker is a macOS menu-bar app for Apple Silicon, with local OCR, image editing, scrolling captures, video with optional system audio and silent GIF recording.
 

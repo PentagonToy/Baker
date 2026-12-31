@@ -71,7 +71,7 @@ struct QuickStartView: View {
                         HStack(spacing: 9) {
                             Text("\(step.rawValue + 1)").font(.callout.monospacedDigit()).frame(width: 22, height: 22)
                                 .background(progress.step == step ? interfaceStyle.palette.accent.opacity(0.2) : Color.secondary.opacity(0.08), in: interfaceStyle.shape(16))
-                            Text(step.title).font(BakerTypography.sidebar).lineLimit(2).multilineTextAlignment(.leading)
+                            Text(step.title).font(interfaceStyle.controlFont).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                         }.padding(9).frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54, alignment: .leading)
                             .background(progress.step == step ? interfaceStyle.palette.accent.opacity(0.1) : .clear, in: interfaceStyle.shape(10))
@@ -86,7 +86,7 @@ struct QuickStartView: View {
                     Spacer()
                     Button("Restart") { progress.step = .formula; progress.practising = false; progress.captured = false; progress.practiceID = nil }
                     Button("Skip Tour", action: actions.close).keyboardShortcut(.cancelAction)
-                }.font(BakerTypography.supporting).padding(.bottom, 16)
+                }.font(interfaceStyle.supportingFont).padding(.bottom, 16)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         Label(progress.step.title, systemImage: progress.step.symbol).font(interfaceStyle.title)
@@ -104,11 +104,11 @@ struct QuickStartView: View {
                 }
             }.padding(26).frame(maxWidth: .infinity)
         }.frame(minWidth: 760, minHeight: 610).background(interfaceStyle.palette.background).tint(interfaceStyle.palette.accent)
-            .font(BakerTypography.body).buttonStyle(BakerButtonStyle())
+            .font(interfaceStyle.bodyFont).buttonStyle(BakerButtonStyle())
             .onReceive(model.$formulaResults) { progress.observe($0) }
             .onAppear(perform: permission.refresh)
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in permission.refresh() }
-            .onChange(of: draft.selectedFormat) { _ in draft.copied = false }
+            .onChange(of: draft.selectedFormat) { draft.copied = false }
     }
     @ViewBuilder private var page: some View {
         switch progress.step {

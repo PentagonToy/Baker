@@ -164,6 +164,15 @@ final class Flag: @unchecked Sendable {
     let imageCopied = try await copying.value
     check(imageCopied == false,"Old image request cannot replace newer text")
     check(pasteboard.string(forType:.string) == "newer text","Text clipboard survives superseded image preparation")
+    let previousChange = pasteboard.changeCount
+    let cancelledColor = try clipboard.copySampledColor(nil)
+    check(cancelledColor == nil && pasteboard.changeCount == previousChange, "Cancel sampling preserves the clipboard")
+    let hex = try clipboard.copySampledColor(NSColor(srgbRed: 0, green: 0.5, blue: 1, alpha: 1))
+    check(hex == "#0080FF" && pasteboard.string(forType: .string) == hex, "Copy rounded sRGB channels as six uppercase hex digits")
+    let gray = try clipboard.copySampledColor(NSColor(white: 0, alpha: 1))
+    check(gray == "#000000", "Convert grayscale samples to sRGB")
+    let wide = try clipboard.copySampledColor(NSColor(displayP3Red: 1, green: 0, blue: 0, alpha: 1))
+    check(wide == "#FF0000", "Clamp wide-gamut colors to the sRGB range")
     let serialStarted = Flag(), releaseSerial = Flag(), nextStarted = Flag(), newerWaiting = Flag()
     let preparedPayload = try ImageClipboard.prepare(imageURL: imageURL)
     let serial = ClipboardCoordinator(pasteboard: pasteboard, prepareImage: { url in
@@ -201,6 +210,17 @@ final class Flag: @unchecked Sendable {
         check(CaptureHistoryFilter.formulas.includes(formula:flag) == flag,"Formula filter")
         check(CaptureHistoryFilter.images.includes(formula:flag) != flag,"Image filter")
     }
+    let video = RecordingRecord(id: UUID(), createdAt: largeRecord.createdAt, fileName: "video.mov")
+    let gif = RecordingRecord(id: UUID(), createdAt: video.createdAt.addingTimeInterval(1), fileName: "demo.gif")
+    func history(_ filter: CaptureHistoryFilter, query: String = "", matches: Set<UUID>? = nil) -> [UUID] {
+        CaptureHistoryItem.filtered(captures: [largeRecord], recordings: [video, gif], filter: filter,
+                                    query: query, matches: matches) { $0 == largeRecord.id }.map(\.id)
+    }
+    check(history(.all) == [gif.id, largeRecord.id, video.id], "Newest first, stills before recordings for ties")
+    check(history(.videos) == [video.id] && history(.gifs) == [gif.id], "Recording filters")
+    check(history(.images).isEmpty && history(.formulas) == [largeRecord.id], "Saved formula filter")
+    check(history(.all, query: "DEMO") == [gif.id], "Recording names match while image search is pending")
+    check(history(.all, query: "x", matches: [largeRecord.id]) == [largeRecord.id], "Indexed image matches")
     check(BakerMotion.selection(reduced:true) == nil,"Reduced motion disables state transitions")
     let exports = FileExportCoordinator()
     let destination = root.appendingPathComponent("copied.png")

@@ -18,9 +18,15 @@ check(migrated.entries["capture"] == old.entries["capture"], "Custom capture ord
 check(migrated.orderedEntries(capture).prefix(2) == ["captureFormula", "captureAll"], "Saved commands keep their leading positions")
 check(migrated.secondaryEntries(in: capture).isEmpty, "Custom ordering remains at the top level")
 let defaults = BakerMenuLayout()
+let files = BakerMenuGroup.all.first { $0.id == "files" }!
+check(defaults.secondaryEntries(in: files) == ["pasteImage", "readClipboard"], "Default clipboard submenu")
+var customized = defaults
+check(customized.move("pasteImage", to: "openImage", group: "files"), "Reorder clipboard command")
+check(customized.secondaryEntries(in: files).isEmpty && customized.orderedEntries(files).first == "pasteImage", "Custom clipboard order stays flat")
 check(defaults.orderedEntries(capture).prefix(3) == ["captureRegion", "captureFormula", "captureText"], "Frequent capture actions lead the default menu")
 check(defaults.secondaryEntries(in: capture) == ["captureAll", "captureWindow", "repeatCaptureArea"], "Secondary capture methods share one submenu")
 check(defaults.orderedEntries(capture).dropFirst(3).first == "captureScroll", "Scrolling capture is one click from the default menu")
+check(migrated.orderedEntries(capture).filter { $0 == "pickColor" }.count == 1, "Existing layouts gain Pick Color once")
 check(migrated.migrated == migrated, "Migration idempotent")
 old.hidden.remove("recordGIF")
 check(!old.migrated.hidden.contains("recordScreen"), "One formerly visible format keeps recording visible")

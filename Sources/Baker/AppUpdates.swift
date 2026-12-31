@@ -3,6 +3,7 @@ import BakerCore
 import SwiftUI
 #if canImport(Sparkle)
 import Sparkle
+import OSLog
 #endif
 
 /// Keeps the opt-in metadata check separate from user-initiated installation.
@@ -39,7 +40,9 @@ final class AppUpdates: NSObject, ObservableObject {
     }()
 
     #if canImport(Sparkle)
-    private lazy var installer = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
+    private lazy var installer = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: nil)
+    private var feedStart: TimeInterval?
+    private let log = Logger(subsystem: "local.baker.app", category: "Updates")
     #endif
 
     var canInstallInApp: Bool {
@@ -55,9 +58,25 @@ final class AppUpdates: NSObject, ObservableObject {
     func checkInteractively() {
         #if canImport(Sparkle)
         if canInstallInApp {
+            let updater = installer.updater
+            if updater.sessionInProgress {
+                // Sparkle can bring an existing offer back to the front.
+                if updater.canCheckForUpdates { installer.checkForUpdates(nil) }
+                return
+            }
             cancelRequest()
             message = nil
+            do {
+                try updater.start()
+            } catch {
+                message = "Couldn’t start the update check."
+                NSApp.presentError(error)
+                return
+            }
             preferences[PreferenceKeys.updateLastAttempt] = now().timeIntervalSince1970
+            checking = true
+            feedStart = ProcessInfo.processInfo.systemUptime
+            log.notice("Starting signed update check")
             installer.checkForUpdates(nil)
             return
         }
@@ -77,12 +96,20 @@ final class AppUpdates: NSObject, ObservableObject {
         lastChecked = timestamp > 0 ? Date(timeIntervalSince1970: timestamp) : nil
         super.init()
     }
-    func start() { guard !started else { return }; started = true; schedule() }
+    func start() {
+        guard !started else { return }
+        started = true
+        #if canImport(Sparkle)
+        // Prepare the controller outside menu tracking. Only a user action starts Sparkle.
+        if canInstallInApp { _ = installer }
+        #endif
+        schedule()
+    }
     func setAutomatic(_ enabled: Bool) {
         guard automatic != enabled else { return }
         automatic = enabled; preferences[PreferenceKeys.automaticUpdates] = enabled
         timer?.invalidate(); timer = nil
-        if !enabled { cancelRequest() }
+        if !enabled, request != nil { cancelRequest() }
         if started { schedule() }
     }
     private func schedule() {
@@ -155,8 +182,32 @@ final class AppUpdates: NSObject, ObservableObject {
 
 #if canImport(Sparkle)
 extension AppUpdates: SPUUpdaterDelegate {
+    func updater(_ updater: SPUUpdater, mayPerform updateCheck: SPUUpdateCheck) throws {
+        guard let start = feedStart else { return }
+        let elapsed = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
+        log.notice("Sparkle ready to check after \(elapsed, privacy: .public) ms")
+    }
+
     func updater(_ updater: SPUUpdater, didFinishLoading appcast: SUAppcast) {
-        rememberSuccessfulCheck()
+        finishFeedCheck(loaded: true)
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: Error) {
+        available = nil
+    }
+
+    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?) {
+        // Cancellation, offline errors and resumed installs may skip didFinishLoading.
+        finishFeedCheck(loaded: false)
+    }
+
+    private func finishFeedCheck(loaded: Bool) {
+        guard let start = feedStart else { return }
+        feedStart = nil
+        let elapsed = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
+        log.notice("Signed update check ended after \(elapsed, privacy: .public) ms, feed loaded: \(loaded, privacy: .public)")
+        checking = false
+        if loaded { rememberSuccessfulCheck() }
     }
 }
 #endif
@@ -165,6 +216,7 @@ extension AppUpdates: SPUUpdaterDelegate {
 private final class UpdateOffer: ObservableObject { @Published var visible = false }
 
 struct AppUpdatesSettings: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var updates: AppUpdates
     @StateObject private var offer = UpdateOffer()
     var body: some View {
@@ -186,17 +238,18 @@ struct AppUpdatesSettings: View {
                     }
                     if let date = updates.lastChecked {
                         Text("Last checked \(date.formatted(date: .abbreviated, time: .shortened))")
-                            .font(BakerTypography.supporting)
+                            .font(interfaceStyle.supportingFont)
                     }
                 }.foregroundStyle(.secondary)
                 Spacer()
-                if updates.available != nil {
+                if updates.available != nil && !updates.canInstallInApp {
                     Button("View Update…") {
-                        if updates.canInstallInApp { updates.checkInteractively() }
-                        else { offer.visible = true }
+                        offer.visible = true
                     }
                 }
-                Button("Check for Updates…") { updates.checkInteractively() }.disabled(updates.checking && !updates.canInstallInApp)
+                Button(updates.available != nil && updates.canInstallInApp ? "View Update…" : "Check for Updates…") {
+                    updates.checkInteractively()
+                }.disabled(updates.checking)
             }
         }.onChange(of: updates.offerID) { _, _ in offer.visible = true }
             .sheet(isPresented: $offer.visible) {
@@ -219,7 +272,7 @@ struct AppUpdatesSettings: View {
                                     .keyboardShortcut(.defaultAction)
                             }
                         }
-                    }.padding(24).frame(width: 560).font(BakerTypography.body)
+                    }.padding(24).frame(width: 560).font(interfaceStyle.bodyFont)
                 }
             }
     }

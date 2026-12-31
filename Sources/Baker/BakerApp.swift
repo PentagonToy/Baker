@@ -36,6 +36,8 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     private let shortcuts = CaptureShortcuts()
     private var statusItem: NSStatusItem!
     private let formulaPanel = FormulaMenuBarPanel()
+    private var samplingColor = false
+    private var colorReceipt: NSPanel?
     private lazy var overlays = CaptureOverlayController(model: model)
     private let windows = WorkspaceWindows()
     private let settingsState = SettingsState()
@@ -56,11 +58,12 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             self?.workspaceNavigation.editingFormulaID = nil
         }
         shortcuts.perform = { [weak self] action in
-            guard let self else { return }
+            guard let self, !self.samplingColor else { return }
             if action == "scan" { self.model.startScan(); return }
             guard !self.model.busy else { return }
             switch action {
             case "area": self.captureRegion()
+            case "color": self.pickColor()
             case "window": self.captureWindow()
             case "all": self.captureAll()
             case "repeat": self.repeatCaptureArea()
@@ -114,7 +117,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         }
         model.onCaptureVisibility = { [weak self] visible in
             guard let self else { return }
-            if !visible { self.formulaPanel.dismiss() }
+            if !visible { self.formulaPanel.dismiss(); self.dismissColorReceipt() }
             self.overlays.setVisible(visible)
         }
         model.onExportReady = { [weak self] in self?.showExport() }
@@ -209,7 +212,7 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         return .terminateLater
     }
     func applicationWillTerminate(_ notification: Notification) { formulaPanel.dismiss(); windows.closeAll(); model.cleanup() }
-    func menuWillOpen(_ menu: NSMenu) { formulaPanel.dismiss() }
+    func menuWillOpen(_ menu: NSMenu) { formulaPanel.dismiss(); dismissColorReceipt() }
 
     func menuNeedsUpdate(_ menu: NSMenu) { rebuildMenu(menu) }
 
@@ -249,8 +252,14 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     }
 
     @objc private func checkForUpdates() {
-        if !model.updates.canInstallInApp { openSettings(.general) }
-        model.updates.checkInteractively()
+        // Let AppKit close the status menu before Sparkle presents its window.
+        RunLoop.main.perform(inModes: [.default]) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.terminating else { return }
+                if !self.model.updates.canInstallInApp { self.openSettings(.general) }
+                self.model.updates.checkInteractively()
+            }
+        }
     }
 
     @objc private func showUpdateSettings() { openSettings(.general) }
@@ -269,51 +278,61 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         return item
     }
     private func heading(_ title: String) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.isEnabled = false
-        item.attributedTitle = NSAttributedString(string: title, attributes: [
-            .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.secondaryLabelColor])
-        return item
+        .sectionHeader(title: title)
     }
+
     private func rebuildMenu(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.autoenablesItems = false
-        let available = !model.busy && !model.filesInbox.running && !model.switchingStorage
+        let available = !samplingColor && !model.busy && !model.filesInbox.running && !model.switchingStorage
         let layout = BakerMenuLayout.load(from: model.preferences.defaults)
-        let commands = menuCommands(available: available)
-
         addActiveCommands(to: menu)
 
         for group in layout.orderedGroups {
-            let visible = layout.orderedEntries(group).filter { id in
-                !layout.hidden.contains(id) && (id != "captureScan" || model.scanSession == nil)
-            }
-            guard !visible.isEmpty else { continue }
-            if !menu.items.isEmpty { menu.addItem(.separator()) }
-            menu.addItem(heading(group.title))
             let secondary = layout.secondaryEntries(in: group)
-            for id in visible where !secondary.contains(id) {
-                if let command = commands[id] { menu.addItem(command) }
+            var main = [NSMenuItem]()
+            var additional = [NSMenuItem]()
+            for id in layout.orderedEntries(group) {
+                guard !layout.hidden.contains(id), id != "captureScan" || model.scanSession == nil,
+                      let entry = group.entries.first(where: { $0.id == id }),
+                      let command = menuCommand(id, title: entry.title, available: available) else { continue }
+                if secondary.contains(id) { additional.append(command) }
+                else { main.append(command) }
             }
-            let additional = visible.filter { secondary.contains($0) }.compactMap { commands[$0] }
-            if !additional.isEmpty {
-                let title = group.id == "capture" ? "More Capture Options" : "Latest Results"
+            guard !main.isEmpty || !additional.isEmpty else { continue }
+            if menu.numberOfItems > 0 { menu.addItem(.separator()) }
+            menu.addItem(heading(group.title))
+            for command in main { menu.addItem(command) }
+            if additional.count == 1 {
+                menu.addItem(additional[0])
+            } else if !additional.isEmpty {
+                let title: String, symbol: String
+                switch group.id {
+                case "capture": (title, symbol) = ("More Capture Options", "ellipsis.circle")
+                case "files": (title, symbol) = ("Clipboard", "clipboard")
+                default: (title, symbol) = ("Latest Results", "clock")
+                }
                 let submenu = NSMenu(title: title)
                 submenu.autoenablesItems = false
                 for command in additional { submenu.addItem(command) }
                 let more = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-                more.image = BakerImages.system(group.id == "capture" ? "ellipsis.circle" : "clock")
+                more.image = BakerImages.system(symbol)
                 more.submenu = submenu
                 menu.addItem(more)
             }
         }
-        if !menu.items.isEmpty { menu.addItem(.separator()) }
-        if let release = model.updates.available {
-            menu.addItem(item("Baker \(release.version.description) Available…", #selector(showUpdateSettings), symbol: "arrow.down.circle"))
-        }
-        menu.addItem(item("Check for Updates…", #selector(checkForUpdates), symbol: "arrow.clockwise"))
-        menu.addItem(item("Quick Start…", #selector(showQuickStart), symbol: "sparkles"))
+        if menu.numberOfItems > 0 { menu.addItem(.separator()) }
         menu.addItem(item("Settings…", #selector(showSettings), symbol: "gearshape", custom: "settings", key: ","))
+        menu.addItem(item("Quick Start…", #selector(showQuickStart), symbol: "book"))
+        let updates = model.updates
+        if updates.checking {
+            menu.addItem(item("Checking for Updates…", #selector(checkForUpdates), symbol: "arrow.clockwise", enabled: false))
+        } else if let release = updates.available {
+            menu.addItem(item("Baker \(release.version.description) Available…", #selector(showUpdateSettings), symbol: "arrow.down.circle"))
+        } else {
+            menu.addItem(item("Check for Updates…", #selector(checkForUpdates), symbol: "arrow.clockwise"))
+        }
+        menu.addItem(.separator())
         menu.addItem(item("Quit Baker", #selector(quit), symbol: "power", key: "q"))
     }
 
@@ -362,31 +381,30 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         }
     }
 
-    private func menuCommands(available: Bool) -> [String: NSMenuItem] {
-        let entries = [
-            item("Capture Area", #selector(captureRegion), symbol: "viewfinder", custom: "capture-area", enabled: available, shortcut: "area"),
-            item("Copy Text from Screen", #selector(captureText), symbol: "text.viewfinder", custom: "capture-text", enabled: available, shortcut: "text"),
-            item("Recognise Formula", #selector(captureFormula), symbol: "sum", custom: "capture-formula", enabled: available, shortcut: "formula"),
-            item("Record Screen…", #selector(recordScreen), symbol: "record.circle", custom: "record-video", enabled: available, shortcut: "video"),
-            item("Scan to PDF…", #selector(captureScan), symbol: "doc.viewfinder", enabled: available, shortcut: "scan"),
-            item("Capture Display", #selector(captureAll), symbol: "display", custom: "capture-all", enabled: available, shortcut: "all"),
-            item("Capture Window…", #selector(captureWindow), symbol: "macwindow", enabled: available, shortcut: "window"),
-            item("Capture Scrolling Area", #selector(captureScroll), symbol: "scroll", custom: "capture-scroll", enabled: available, shortcut: "scroll"),
-            item("Repeat Capture Area", #selector(repeatCaptureArea), symbol: "arrow.clockwise", custom: "capture-repeat", enabled: available && model.canRepeatArea, shortcut: "repeat"),
-            item("Open Workspace", #selector(openImage), symbol: "sidebar.left", custom: "files-open"),
-            item("Convert PDF…", #selector(choosePDF), symbol: "doc.badge.gearshape", enabled: available),
-            item("Open Formula Workspace", #selector(newFormulaWorkspace), symbol: "x.squareroot"),
-            item("Open Clipboard Image", #selector(pasteImage), symbol: "clipboard", custom: "clipboard-image", enabled: available),
-            item("Read Clipboard Image Text", #selector(readClipboard), symbol: "text.viewfinder", custom: "clipboard-text", enabled: available),
-            item("Capture History", #selector(showHistory), symbol: "photo.stack", custom: "capture-history"),
-            item("Last Capture", #selector(showPreview), symbol: "photo", enabled: !model.captures.isEmpty || !model.pendingCaptures.isEmpty),
-            item("Last Text Result", #selector(showResult), symbol: "doc.text", enabled: !model.text.isEmpty && !model.busy),
-            item("Last Export", #selector(showExport), symbol: "doc", enabled: model.exportURL != nil || model.isConvertingPDF),
-            item("Open Capture Folder", #selector(openCaptureFolder), symbol: "folder", custom: "files-open")
-        ]
-        return Dictionary(uniqueKeysWithValues: entries.compactMap { entry in
-            entry.action.map { (NSStringFromSelector($0), entry) }
-        })
+    private func menuCommand(_ id: String, title: String, available: Bool) -> NSMenuItem? {
+        switch id {
+        case "pickColor": return item(title, #selector(pickColor), symbol: "eyedropper", enabled: available, shortcut: "color")
+        case "captureRegion": return item(title, #selector(captureRegion), symbol: "viewfinder", custom: "capture-area", enabled: available, shortcut: "area")
+        case "captureText": return item(title, #selector(captureText), symbol: "text.viewfinder", custom: "capture-text", enabled: available, shortcut: "text")
+        case "captureFormula": return item(title, #selector(captureFormula), symbol: "sum", custom: "capture-formula", enabled: available, shortcut: "formula")
+        case "recordScreen": return item(title, #selector(recordScreen), symbol: "record.circle", custom: "record-video", enabled: available, shortcut: "video")
+        case "captureScan": return item(title, #selector(captureScan), symbol: "doc.viewfinder", enabled: available, shortcut: "scan")
+        case "captureAll": return item(title, #selector(captureAll), symbol: "display", custom: "capture-all", enabled: available, shortcut: "all")
+        case "captureWindow": return item(title, #selector(captureWindow), symbol: "macwindow", enabled: available, shortcut: "window")
+        case "captureScroll": return item(title, #selector(captureScroll), symbol: "scroll", custom: "capture-scroll", enabled: available, shortcut: "scroll")
+        case "repeatCaptureArea": return item(title, #selector(repeatCaptureArea), symbol: "arrow.clockwise", custom: "capture-repeat", enabled: available && model.canRepeatArea, shortcut: "repeat")
+        case "openImage": return item(title, #selector(openImage), symbol: "sidebar.left", custom: "files-open")
+        case "choosePDF": return item(title, #selector(choosePDF), symbol: "doc.badge.gearshape", enabled: available)
+        case "newFormulaWorkspace": return item(title, #selector(newFormulaWorkspace), symbol: "x.squareroot")
+        case "pasteImage": return item(title, #selector(pasteImage), symbol: "clipboard", custom: "clipboard-image", enabled: available)
+        case "readClipboard": return item(title, #selector(readClipboard), symbol: "text.viewfinder", custom: "clipboard-text", enabled: available)
+        case "showHistory": return item(title, #selector(showHistory), symbol: "photo.stack", custom: "capture-history")
+        case "showPreview": return item(title, #selector(showPreview), symbol: "photo", enabled: !model.captures.isEmpty || !model.pendingCaptures.isEmpty)
+        case "showResult": return item(title, #selector(showResult), symbol: "doc.text", enabled: !model.text.isEmpty && !model.busy)
+        case "showExport": return item(title, #selector(showExport), symbol: "doc", enabled: model.exportURL != nil || model.isConvertingPDF)
+        case "openCaptureFolder": return item(title, #selector(openCaptureFolder), symbol: "folder", custom: "files-open")
+        default: return nil
+        }
     }
 
     // Start in the normal run-loop mode after AppKit finishes menu tracking.
@@ -401,6 +419,43 @@ final class BakerDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             }
         }
     }
+    @objc private func pickColor() {
+        guard !samplingColor, !model.busy, !model.filesInbox.running, !model.switchingStorage else { return }
+        samplingColor = true
+        statusItem.menu?.cancelTracking()
+        formulaPanel.dismiss()
+        dismissColorReceipt()
+        Task { @MainActor in
+            defer { samplingColor = false }
+            guard !terminating, let color = await NSColorSampler().sample(), !terminating else { return }
+            do {
+                guard let hex = try model.clipboardFlow.copySampledColor(color) else { return }
+                model.playCaptureFeedback(success: true)
+                showColorReceipt(color, hex: hex)
+            } catch { model.report(error) }
+        }
+    }
+
+    private func showColorReceipt(_ color: NSColor, hex: String) {
+        let receipt = MenuBarPanel.make(anchor: statusItem.button, title: "Copied " + hex,
+                                        size: CGSize(width: 178, height: 40)) {
+            ColorCopyReceipt(color: color, hex: hex)
+        }
+        guard let receipt else { return }
+        colorReceipt = receipt
+        receipt.ignoresMouseEvents = true
+        receipt.orderFrontRegardless()
+        Task { [weak self, weak receipt] in
+            try? await Task.sleep(for: .seconds(1.6))
+            if self?.colorReceipt === receipt { self?.dismissColorReceipt() }
+        }
+    }
+
+    private func dismissColorReceipt() {
+        colorReceipt?.orderOut(nil)
+        colorReceipt = nil
+    }
+
     @objc private func captureWindow() { startCapture(window: true) }
     @objc private func captureRegion() { startCapture() }
     @objc private func repeatCaptureArea() { startCapture(reuseArea: true) }

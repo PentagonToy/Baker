@@ -7,7 +7,7 @@ struct HistorySettings: View {
     var body: some View {
         BakerSettingsSection(title: "History") {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Capture images").font(BakerTypography.section)
+                Text("Capture images").font(interfaceStyle.sectionFont)
                 HStack {
                     Text("Keep latest"); Spacer()
                     HistoryChoicePicker(title: "Maximum images", selection: $model.imageHistoryLimit,
@@ -20,13 +20,13 @@ struct HistorySettings: View {
                 }
                 HStack(spacing: 16) {
                     Text("Image limits move files to Trash and remove linked results. Videos and GIFs stay.")
-                        .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                        .font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     Button("Review & Apply…", action: model.reviewImageRetention).fixedSize()
                 }
                 Divider().padding(.vertical, 4)
-                Text("Formula results").font(BakerTypography.section)
+                Text("Formula results").font(interfaceStyle.sectionFont)
                 HStack {
                     Text("Keep latest"); Spacer()
                     HistoryChoicePicker(title: "Maximum results", selection: $model.formulaHistoryLimit,
@@ -39,7 +39,7 @@ struct HistorySettings: View {
                 }
                 HStack(spacing: 16) {
                     Text("\(model.savedFormulas.count) saved results. Removing results keeps capture images.")
-                        .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                        .font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     Button("Clear Formula History…") { confirmFormulaClear = true }

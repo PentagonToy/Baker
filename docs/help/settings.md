@@ -2,7 +2,7 @@
 
 | Category | Controls |
 | --- | --- |
-| General | Appearance, login startup, update checks and Quick Start |
+| General | Appearance, launch at login and update checks |
 | Capture | Capture behavior, clipboard, text languages and Screen Recording access |
 | Formula | Local formula engine and Unicode maths font |
 | Storage | Save location, history retention, caches and presets |
@@ -11,7 +11,7 @@
 | Extensions | OCR plugin, starter project, provider priorities and local usage |
 | Advanced | Offline PDF model and developer runtime overrides |
 
-Choose Retro or Modern under [Appearance](appearance.md). Settings remembers its selected page and window position during the session. Closing it leaves Baker running in the menu bar. See [storage and history](storage.md) for retention and presets.
+Choose Retro or Broadsheet under [Appearance](appearance.md). Open **Quick Start…** at the bottom of the sidebar from any settings page. Settings remembers its selected page and window position during the session. Closing it leaves Baker running in the menu bar. See [storage and history](storage.md) for retention and presets.
 
 ## Display capture
 
@@ -25,11 +25,13 @@ Apple Vision handles supported selections. Finnish, Persian or another language 
 
 ## Menu layout
 
+The default menu groups extra commands under **More Capture Options**, **Clipboard** and **Latest Results**. When only one command remains in a submenu, it appears directly in its group.
+
 Drag the three-line handles in **Settings → Menu** to reorder groups or commands. Commands stay within their group. When you reorder commands in a group, they appear at the top level together. Untick a command to hide it. Stop and Cancel remain at the top while an operation is active. Handles also offer accessible move actions and a right-click menu.
 
 **Apply** saves the layout for the next menu opening. **Revert** discards pending changes. **Restore Defaults** prepares the original layout; choose Apply to save it. A restart is unnecessary.
 
-Settings, Quit and active Stop/Cancel controls remain available. Hidden commands retain their shortcuts. Layout preferences stay on this Mac and are excluded from presets. Video and GIF share **Record…**, with separate shortcuts; **Repeat Area** also has its own shortcut.
+Settings, Quit and active Stop/Cancel controls remain available. Hidden commands retain their shortcuts. Layout preferences stay on this Mac and are excluded from presets. Video and GIF share **Record Screen…** and have separate shortcuts. You can also assign shortcuts to **Repeat Area** and **Pick Color**.
 
 ## Keyboard commands
 
@@ -37,7 +39,7 @@ With a Baker window focused, **⌘Q** quits, **⌘W** closes the window and **�
 
 ## Usage
 
-**Settings → Advanced → Usage** counts completed image recognitions, PDF conversions and PDF pages on this Mac. **Reset…** asks for confirmation and restarts the counts and Since date without deleting captures or results. No account or online allowance is involved.
+**Settings → Extensions → Usage** counts completed image recognitions, PDF conversions and PDF pages on this Mac. **Reset…** asks for confirmation and restarts the counts and Since date without deleting captures or results. No account or online allowance is involved.
 
 ## PDF engine
 
@@ -51,7 +53,7 @@ Change the choice in **General → Startup**. If macOS requires approval, use **
 
 ## Updates
 
-Choose **Check for Updates…** from the Baker menu, the menu bar icon, or **Settings → General → Updates**. On a direct installation with a signed update feed, Baker shows the release notes and offers **Install Update**. The optional daily check looks for new versions. Choose **Install Update** to download and install one. Homebrew installations continue to use `brew upgrade --cask baker`.
+Choose **Check for Updates…** from the Baker menu, the menu bar icon, or **Settings → General → Updates**. On a direct installation with a signed update feed, Baker shows the release notes and offers **Install Update**. If the menu already lists a new version, select it to open Settings and choose **View Update…**. Homebrew installations continue to use `brew upgrade --cask baker`.
 
 Automatic checks are off initially. When enabled, Baker checks GitHub at most once a day while running and shows an available version in Settings and the menu. Background checks show no pop-up and failures stay quiet. Manual checks work regardless of this option. Offline capture and OCR remain available; update preferences stay on this Mac and are excluded from presets.
 

@@ -191,13 +191,13 @@ private struct RecordingControls: View {
                     .buttonStyle(BakerButtonStyle(iconOnly: true)).help("Discard recording").accessibilityLabel("Discard recording")
             }
             ProgressView(value: min(session.elapsed, session.format.maximumDuration), total: session.format.maximumDuration)
-                .font(BakerTypography.body).tint(interfaceStyle.palette.accent)
+                .font(interfaceStyle.bodyFont).tint(interfaceStyle.palette.accent)
             HStack {
                 Text(session.state == .recording ? "Up to \(Int(session.format.maximumDuration)) seconds" : session.message)
                     .lineLimit(1)
                 Spacer()
                 if session.droppedFrames > 0 { Text("\(session.droppedFrames) skipped") }
-            }.font(BakerTypography.supporting).foregroundStyle(.secondary)
+            }.font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
         }.padding(16).frame(width: 300, height: 106)
             .background(interfaceStyle.palette.surface, in: interfaceStyle.shape(18))
             .overlay(interfaceStyle.shape(18).strokeBorder(.primary.opacity(0.12)))

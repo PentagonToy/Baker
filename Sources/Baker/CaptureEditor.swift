@@ -220,7 +220,7 @@ struct CaptureEditorView: View {
                 Divider().frame(height: 22)
                 Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
                 Button(state.saving ? "Saving…" : "Done", action: done).buttonStyle(BakerButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
-            }.buttonStyle(BakerButtonStyle()).controlSize(.small).padding(10).disabled(state.saving || state.processing).font(BakerTypography.body).tint(interfaceStyle.palette.accent)
+            }.buttonStyle(BakerButtonStyle()).controlSize(.small).padding(10).disabled(state.saving || state.processing).font(interfaceStyle.bodyFont).tint(interfaceStyle.palette.accent)
             HStack(spacing: 14) {
                 BakerMenu {
                     BakerMenuItem("Paper & Slides") { state.removeBackground(.paper) }
@@ -237,10 +237,10 @@ struct CaptureEditorView: View {
                     Button("Cancel Processing", action: state.cancelProcessing)
                         .keyboardShortcut(.cancelAction).disabled(state.cancellingProcessing)
                 } else if state.vector != nil { Text("SVG · Undo to return to the image").foregroundStyle(.secondary) }
-            }.font(BakerTypography.body).padding(.horizontal, 12).padding(.bottom, 10).disabled(state.saving)
+            }.font(interfaceStyle.bodyFont).padding(.horizontal, 12).padding(.bottom, 10).disabled(state.saving)
             if state.tool == .text && state.canDraw { TextField("Text, then click the image", text: $state.text).bakerField().padding(.horizontal, 16).padding(.bottom, 8) }
             CaptureCanvas(state: state).background(interfaceStyle.palette.sidebar)
-            HStack { Text("\(Int(state.pixelSize.width)) × \(Int(state.pixelSize.height))"); Spacer(); Text(state.error ?? (state.vector == nil ? "Done replaces this capture with the edited PNG." : "Done replaces this capture with SVG only.")) }.font(BakerTypography.supporting).foregroundStyle(state.error == nil ? .secondary : Color.red).padding(10)
+            HStack { Text("\(Int(state.pixelSize.width)) × \(Int(state.pixelSize.height))"); Spacer(); Text(state.error ?? (state.vector == nil ? "Done replaces this capture with the edited PNG." : "Done replaces this capture with SVG only.")) }.font(interfaceStyle.supportingFont).foregroundStyle(state.error == nil ? .secondary : Color.red).padding(10)
         }.frame(minWidth: 850, minHeight: 500).background(interfaceStyle.palette.background)
     }
 }
@@ -256,9 +256,9 @@ private struct CapturePaletteView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(state.selectedColour.name).font(BakerTypography.supporting)
+                Text(state.selectedColour.name).font(interfaceStyle.supportingFont)
                 Text(state.selectedColour.rawValue).font(.system(size: 13, design: .monospaced)).foregroundStyle(.secondary)
-                Text("White is added for masking.").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text("White is added for masking.").font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
             }
         }.padding(16).background(interfaceStyle.palette.surface)
     }

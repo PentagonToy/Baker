@@ -2,14 +2,15 @@ import BakerCore
 import SwiftUI
 
 struct OCRLanguageSettings: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     let selection: [String]
     let setLanguage: (String, Bool) -> Void
     var body: some View {
         BakerSettingsSection {
             HStack {
-                Text("Text languages").font(BakerTypography.section)
+                Text("Text languages").font(interfaceStyle.sectionFont)
                 Spacer()
-                Text("\(selection.count) of \(OCRLanguages.maximumActive) selected").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text("\(selection.count) of \(OCRLanguages.maximumActive) selected").font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
             }
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 10) {
                 ForEach(OCRLanguages.choices, id: \.0) { code, name in

@@ -36,7 +36,7 @@ struct InitialStorageView: View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Where should Baker save your captures?").font(interfaceStyle.title)
             Text("Choose where to keep screenshots, formulas and recordings. You can change this later in Settings → Storage.")
-                .font(BakerTypography.body).foregroundStyle(interfaceStyle.palette.ink.opacity(0.78))
+                .font(interfaceStyle.bodyFont).foregroundStyle(interfaceStyle.palette.ink.opacity(0.78))
                 .fixedSize(horizontal: false, vertical: true)
             BakerSegmentedPicker(title: "Save folder", selection: $selected,
                 choices: InitialStorageLocation.allCases.map { ($0.rawValue, $0) })
@@ -75,7 +75,7 @@ struct InitialStorageView: View {
             }
             if !message.isEmpty { Text(message).foregroundStyle(interfaceStyle.palette.ink.opacity(0.78)) }
         }
-        .font(BakerTypography.supporting)
+        .font(interfaceStyle.supportingFont)
         .fixedSize(horizontal: false, vertical: true)
     }
 

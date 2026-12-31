@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="others/assests/banner/baker_banner_dark.svg">
-  <img src="others/assests/banner/baker_banner_light.svg" alt="Baker" width="960">
+  <source media="(prefers-color-scheme: dark)" srcset="others/assets/banner/baker_banner_dark.svg">
+  <img src="others/assets/banner/baker_banner_light.svg" alt="Baker" width="960">
 </picture>
 
 # Baker
@@ -31,21 +31,21 @@ See the [0.1.6 release notes](others/release/0.1.6.md) for what’s new.
 
 **Your equation, ready to paste.** Switch between LaTeX, Markdown and Unicode.
 
-<a href="others/assests/videos/formula-formats.mp4"><img src="others/assests/videos/formula-formats.gif" alt="Baker’s formula popover switching between LaTeX, Markdown and Unicode, then copying the result" width="760"></a>
+<a href="others/assets/videos/formula-formats.mp4"><img src="others/assets/videos/formula-formats.gif" alt="Baker’s formula popover switching between LaTeX, Markdown and Unicode, then copying the result" width="760"></a>
 
 **PDF to Markdown or LaTeX.** Convert headings, body text and equations locally.
 
-<a href="others/assests/videos/pdf-to-markdown.mp4"><img src="others/assests/videos/pdf-to-markdown.gif" alt="A PDF excerpt with a heading, body text and equation compared with Baker’s actual Markdown and LaTeX exports; waiting time is omitted" width="760"></a>
+<a href="others/assets/videos/pdf-to-markdown.mp4"><img src="others/assets/videos/pdf-to-markdown.gif" alt="A PDF excerpt with a heading, body text and equation compared with Baker’s actual Markdown and LaTeX exports; waiting time is omitted" width="760"></a>
 
 **Remove the background.** Keep the equation, with Undo and Redo.
 
-<a href="others/assests/videos/remove-background.mp4"><img src="others/assests/videos/remove-background.gif" alt="Remove the background: Paper &amp; Slides, Undo and Redo" width="760"></a>
+<a href="others/assets/videos/remove-background.mp4"><img src="others/assets/videos/remove-background.gif" alt="Remove the background: Paper &amp; Slides, Undo and Redo" width="760"></a>
 
 **Turn a capture into SVG.** Trace a diagram and return to the image with Undo.
 
-<a href="others/assests/videos/vectorise-svg.mp4"><img src="others/assests/videos/vectorise-svg.gif" alt="Turn a capture into SVG: colour tracing, Undo and Redo" width="760"></a>
+<a href="others/assets/videos/vectorise-svg.mp4"><img src="others/assets/videos/vectorise-svg.gif" alt="Turn a capture into SVG: colour tracing, Undo and Redo" width="760"></a>
 
-Silent demos, under 10 seconds each. Select a preview for the MP4. [Demo sources and timing](others/assests/videos/README.md).
+Silent demos, under 10 seconds each. Select a preview for the MP4. [Demo sources and timing](others/assets/videos/README.md).
 
 ## Start
 

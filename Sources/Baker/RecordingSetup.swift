@@ -114,25 +114,25 @@ private struct RecordingSetupView: View {
             BakerSegmentedPicker(title: "Format", selection: $draft.format,
                 choices: [("Video", .video), ("GIF", .gif)]).frame(height: 28)
             HStack {
-                Text(dimensions).monospacedDigit().font(BakerTypography.supporting)
+                Text(dimensions).monospacedDigit().font(interfaceStyle.supportingFont)
                 Spacer()
                 Button { complete(.reselect) } label: { Image(systemName: "viewfinder") }
                     .buttonStyle(BakerButtonStyle(iconOnly: true)).help("Choose another region").accessibilityLabel("Choose another region")
             }
-            Toggle("Show cursor", isOn: $draft.showsCursor).toggleStyle(BakerToggleStyle()).font(BakerTypography.body).frame(maxWidth: .infinity, alignment: .leading)
+            Toggle("Show cursor", isOn: $draft.showsCursor).toggleStyle(BakerToggleStyle()).font(interfaceStyle.bodyFont).frame(maxWidth: .infinity, alignment: .leading)
             if draft.format == .video {
-                Toggle("System audio", isOn: $draft.capturesAudio).toggleStyle(BakerToggleStyle()).font(BakerTypography.body).frame(maxWidth: .infinity, alignment: .leading)
+                Toggle("System audio", isOn: $draft.capturesAudio).toggleStyle(BakerToggleStyle()).font(interfaceStyle.bodyFont).frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Label("GIF has no sound", systemImage: "speaker.slash").font(BakerTypography.body).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                Label("GIF has no sound", systemImage: "speaker.slash").font(interfaceStyle.bodyFont).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             Button { complete(.start(RecordingOptions(format: draft.format, showsCursor: draft.showsCursor, capturesAudio: draft.format == .video && draft.capturesAudio))) } label: {
                 Label("Record \(draft.format.title)", systemImage: "record.circle.fill").frame(maxWidth: .infinity)
             }.buttonStyle(BakerButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
             Text("\(draft.format.framesPerSecond) fps · Up to \(Int(draft.format.maximumDuration)) seconds")
-                .font(BakerTypography.supporting).foregroundStyle(.secondary)
+                .font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
         }.padding(16).frame(width: 300, height: 286).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(18))
             .overlay(interfaceStyle.shape(18).strokeBorder(.primary.opacity(0.12)))
-            .font(BakerTypography.body).tint(interfaceStyle.palette.accent)
+            .font(interfaceStyle.bodyFont).tint(interfaceStyle.palette.accent)
     }
     private var dimensions: String {
         let size = try? draft.format.dimensions(width: Int(region.rect.width * region.screen.backingScaleFactor), height: Int(region.rect.height * region.screen.backingScaleFactor))

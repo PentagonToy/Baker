@@ -36,7 +36,7 @@ struct ScreenRecordingPermissionView: View {
                 Button("System Settings…") { permission.openSettings() }
             }
             if !permission.allowed {
-                Text("Allow Baker in Screen & System Audio Recording, then return here.").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text("Allow Baker in Screen & System Audio Recording, then return here.").font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                 Button("Reopen Baker", action: reopen).disabled(busy)
             }
         }.onAppear(perform: permission.refresh)

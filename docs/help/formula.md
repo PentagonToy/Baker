@@ -14,9 +14,9 @@ Texo is a fast, low-memory option in our tests; Pix2Text remains a balanced choi
 
 ## Formula Workspace
 
-In **Formula Workspace**, choose **Capture**, drop an image or edited capture thumbnail, or choose **New → Open Image…**.
+In **Formula**, choose **Capture** to select a region, use **Choose Image…** to open a file, or drop an image or edited capture thumbnail. When viewing a result or browsing history, use **New → Open Image…** to open another file.
 
-**New → Empty Workspace** opens a blank input and keeps history. **Edit** opens the source editor in Formula. **Apply & Copy** saves your edit and returns to the preview. The grid button lists saved equations, and the arrows move between results. From an empty workspace, the left arrow returns to the last selected equation. Saved results reopen without rerunning OCR.
+**New → Empty Workspace** opens a blank input and keeps history. **Edit** opens the source editor in Formula. **Apply & Copy** saves your edit and returns to the preview. Choose **All Formulas** to browse saved equations or use the arrows to move between results. From an empty workspace, **Previous** returns to the last selected equation. Saved results reopen without rerunning OCR.
 
 The workspace opens with the rendered equation. Choose **Original** or **Both** to compare it with the capture.
 
@@ -54,7 +54,7 @@ Preview scripts, fonts and styles ship with Baker. Prepared text and formula rec
 
 ## History
 
-Switch between **Formula History** and **Detail** with the grid and rectangle buttons in the Workspace toolbar. Search saved formulas, choose a copy format once, then copy directly from a card. Select its preview to open the full result. The empty workspace shows up to six recent formulas below the drop area.
+Switch between **All Formulas** and **Detail** in the Formula toolbar. Search saved formulas, choose a copy format once, then copy directly from a card. Select its preview to open the full result. The empty workspace shows up to six recent formulas below the drop area.
 
 Command-click previews to select several formulas. **Delete Selected…** or Command-Delete removes their saved text, edits and recognition details after confirmation; original capture images remain in Capture History. Right-click a card for individual deletion or keyboard-accessible selection. Changing the search clears the selection.
 

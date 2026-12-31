@@ -1,6 +1,6 @@
 # Recent
 
-Open **Capture History** from the Baker menu or from the workspace sidebar. The menu’s **History** section also includes the save folder and **Latest Results**.
+Open **Capture History** from the Baker menu or by choosing **History** on the left of the workspace. The menu’s **History** section also includes the save folder and **Latest Results**.
 
 | Item | Opens |
 | --- | --- |

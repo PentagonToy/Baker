@@ -46,6 +46,18 @@ final class ClipboardCoordinator {
         guard request == generation, pasteboard.changeCount == previous else { return false }
         try ImageClipboard.write(payload, to: pasteboard); return true
     }
+    /// Escape returns nil. Do not disturb the pasteboard or a pending copy in that case.
+    func copySampledColor(_ color: NSColor?) throws -> String? {
+        guard let color else { return nil }
+        guard let rgb = color.usingColorSpace(.sRGB) else {
+            throw BakerError(message: "This color could not be converted to sRGB.", code: .captureFailed)
+        }
+        func byte(_ value: CGFloat) -> Int { Int((min(1, max(0, value)) * 255).rounded()) }
+        let hex = String(format: "#%02X%02X%02X", byte(rgb.redComponent), byte(rgb.greenComponent), byte(rgb.blueComponent))
+        try copyText(hex)
+        return hex
+    }
+
     func copyText(_ text: String) throws {
         invalidate(); pasteboard.clearContents()
         guard pasteboard.setString(text, forType: .string) else { throw BakerError(message: "The text could not be copied.", code: .clipboardFailed) }

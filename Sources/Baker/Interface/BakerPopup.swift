@@ -3,37 +3,19 @@ import SwiftUI
 
 /// A themed picker marks the current value in its options.
 struct BakerDropdown<Value: Hashable>: View {
-    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     let title: String
     @Binding var selection: Value
     let choices: [(String, Value)]
     var width: CGFloat? = nil
 
     var body: some View {
-        if interfaceStyle.isRetro {
-            let current = choices.first { $0.1 == selection }?.0 ?? title
-            BakerMenu(width: width) {
-                for (label, value) in choices {
-                    BakerMenuItem(label, selected: selection == value) { selection = value }
-                }
-            } label: { Text(current).lineLimit(1) }
-                .accessibilityLabel(title).accessibilityValue(current)
-        } else {
-            Menu {
-                ForEach(choices, id: \.1) { choice in
-                    Toggle(choice.0, isOn: Binding(
-                        get: { selection == choice.1 },
-                        set: { _ in selection = choice.1 }
-                    )).toggleStyle(.automatic)
-                }
-            } label: {
-                Text(choices.first { $0.1 == selection }?.0 ?? title)
+        let current = choices.first { $0.1 == selection }?.0 ?? title
+        BakerMenu(width: width) {
+            for (label, value) in choices {
+                BakerMenuItem(label, selected: selection == value) { selection = value }
             }
-            .menuStyle(.button)
-            .menuIndicator(.visible)
-            .frame(width: width, alignment: .trailing)
-            .accessibilityLabel(title)
-        }
+        } label: { Text(current).lineLimit(1) }
+            .accessibilityLabel(title).accessibilityValue(current)
     }
 }
 
@@ -82,36 +64,25 @@ struct BakerMenu<Title: View>: View {
     }
 
     var body: some View {
-        if interfaceStyle.isRetro {
-            Button { open = true } label: {
-                HStack(spacing: 7) {
-                    title
-                    if width != nil { Spacer(minLength: 0) }
-                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-                        .accessibilityHidden(true)
-                }
-                .padding(.horizontal, 10).frame(width: width).frame(height: 32)
-                .font(interfaceStyle.controlFont)
-                .foregroundStyle(enabled ? interfaceStyle.palette.ink : interfaceStyle.palette.secondaryInk)
-                .background(open ? interfaceStyle.palette.selection : interfaceStyle.palette.panelHeader)
-                .overlay { Rectangle().strokeBorder(open ? interfaceStyle.palette.accent : interfaceStyle.palette.border) }
-                .contentShape(Rectangle())
+        Button { open = true } label: {
+            HStack(spacing: 8) {
+                title
+                if width != nil { Spacer(minLength: 0) }
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+                    .accessibilityHidden(true)
             }
-            .buttonStyle(.plain)
-            .accessibilityValue(open ? "Expanded" : "Collapsed")
-            .onChange(of: enabled) { if !enabled { open = false } }
-            .bakerPopover(isPresented: $open) {
-                BakerMenuList(items: items, open: $open, width: width)
-            }
-        } else {
-            Menu {
-                BakerNativeMenuItems(items: items)
-            } label: {
-                title.font(interfaceStyle.controlFont)
-                    .foregroundStyle(enabled ? interfaceStyle.palette.ink : interfaceStyle.palette.secondaryInk)
-            }
-            .menuStyle(.button)
-            .menuIndicator(.visible)
+            .padding(.horizontal, 10).frame(width: width).frame(height: 32)
+            .font(interfaceStyle.controlFont)
+            .foregroundStyle(enabled ? interfaceStyle.palette.ink : interfaceStyle.palette.secondaryInk)
+            .background(open ? interfaceStyle.palette.selection : interfaceStyle.palette.surface)
+            .overlay { Rectangle().strokeBorder(open ? interfaceStyle.palette.accent : interfaceStyle.palette.border) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(open ? "Expanded" : "Collapsed")
+        .onChange(of: enabled) { if !enabled { open = false } }
+        .bakerPopover(isPresented: $open) {
+            BakerMenuList(items: items, open: $open, width: width)
         }
     }
 }
@@ -250,18 +221,13 @@ extension View {
 }
 
 private struct BakerPopover<Panel: View>: ViewModifier {
-    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @Binding var isPresented: Bool
     let edge: Edge
     let panel: () -> Panel
 
     @ViewBuilder func body(content: Content) -> some View {
-        if interfaceStyle.isRetro {
-            content.background {
-                BakerPanelAnchor(open: $isPresented, edge: edge) { panel() }.accessibilityHidden(true)
-            }
-        } else {
-            content.popover(isPresented: $isPresented, arrowEdge: edge, content: panel)
+        content.background {
+            BakerPanelAnchor(open: $isPresented, edge: edge) { panel() }.accessibilityHidden(true)
         }
     }
 }

@@ -175,13 +175,13 @@ struct PDFEngineSetupView: View {
     var showsCancel = true
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(setup.ready ? "PDF model installed" : "Download for PDF conversion", systemImage: setup.ready ? "checkmark.circle.fill" : "arrow.down.circle").font(BakerTypography.section).foregroundStyle(setup.ready ? interfaceStyle.palette.success : Color.primary)
-            if !setup.ready || setup.working || setup.failure != nil { Text(setup.message).font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk).fixedSize(horizontal: false, vertical: true) }
+            Label(setup.ready ? "PDF model installed" : "Download for PDF conversion", systemImage: setup.ready ? "checkmark.circle.fill" : "arrow.down.circle").font(interfaceStyle.sectionFont).foregroundStyle(setup.ready ? interfaceStyle.palette.success : Color.primary)
+            if !setup.ready || setup.working || setup.failure != nil { Text(setup.message).font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk).fixedSize(horizontal: false, vertical: true) }
             if setup.working {
                 ProgressView(value: setup.progress)
                 HStack {
                     Text(setup.progress < 1 ? "\(Int(setup.progress * 100))% downloaded" : "Verifying files…")
-                        .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                        .font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
                     if showsCancel {
                         Spacer()
                         Button("Cancel", action: setup.cancel)
@@ -197,9 +197,9 @@ struct PDFEngineSetupView: View {
                             } message: { Text("Your files and history remain. PDF conversion will need another download.") }
                     }
                 }
-                Text("Download: \(setup.downloadSize) · Installed: \(setup.installedSize)").font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                Text("Download: \(setup.downloadSize) · Installed: \(setup.installedSize)").font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
             }
-            Text("Local PDF conversion only. Loads when needed.").font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+            Text("Local PDF conversion only. Loads when needed.").font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
         }.padding(embedded ? 0 : 18).frame(maxWidth: .infinity, alignment: .leading).background(embedded ? Color.clear : interfaceStyle.palette.surface, in: interfaceStyle.shape(13))
     }
 }

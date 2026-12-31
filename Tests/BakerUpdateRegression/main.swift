@@ -62,6 +62,18 @@ func runUpdateChecks() async throws {
     let slow = AppUpdates(defaults: defaults, version: "0.0.2", fetch: { try? await Task.sleep(nanoseconds: 20_000_000); return input })
     slow.check(); await Task.yield(); slow.stop(); try await Task.sleep(nanoseconds: 30_000_000)
     expect(slow.available == nil && !slow.checking, "late completion after cancellation ignored")
+    let interactive = AppUpdates(defaults: defaults, version: "0.0.2", fetch: {
+        try await Task.sleep(nanoseconds: 5_000_000)
+        calls += 1
+        return input
+    })
+    let before = calls
+    interactive.checkInteractively()
+    interactive.checkInteractively()
+    expect(interactive.checking, "interactive progress is immediate")
+    try await settle(interactive)
+    expect(calls == before + 1 && interactive.offerID == 1, "overlapping manual checks offer once")
+    interactive.stop()
     let development = AppUpdates(defaults: defaults, version: "Development", fetch: { fatalError("invalid version must not fetch") })
     development.check(); expect(development.message != nil && !development.checking, "unversioned app stays offline")
     print("Passed \(checks) update checks; no browser, app or real preferences changed")

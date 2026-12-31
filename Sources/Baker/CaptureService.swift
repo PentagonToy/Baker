@@ -497,38 +497,27 @@ private final class SelectionView: NSView {
     }
 
     private func drawHint(_ title: String) {
-        if interfaceStyle.isRetro {
-            let theme = interfaceStyle.palette
-            let heading = NSAttributedString(string: title, attributes: [
-                .font: NSFont.monospacedSystemFont(ofSize: 20, weight: .semibold),
-                .foregroundColor: NSColor(theme.ink)
-            ])
-            let shortcut = NSAttributedString(string: "Esc to cancel", attributes: [
-                .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .medium),
-                .foregroundColor: NSColor(theme.secondaryInk)
-            ])
-            let headingSize = heading.size(), shortcutSize = shortcut.size()
-            let size = CGSize(width: max(headingSize.width, shortcutSize.width) + 40,
-                              height: headingSize.height + shortcutSize.height + 30)
-            let box = CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
-                             width: size.width, height: size.height).integral
-            let scale = window?.backingScaleFactor ?? 1
-            let outline = NSBezierPath(rect: box.insetBy(dx: 0.5 / scale, dy: 0.5 / scale))
-            NSColor(theme.panelHeader).setFill(); outline.fill()
-            NSColor(theme.border).setStroke(); outline.lineWidth = 1 / scale; outline.stroke()
-            heading.draw(at: CGPoint(x: box.midX - headingSize.width / 2, y: box.maxY - headingSize.height - 12))
-            shortcut.draw(at: CGPoint(x: box.midX - shortcutSize.width / 2, y: box.minY + 11))
-        } else {
-            let message = NSAttributedString(string: title + " · Esc to cancel", attributes: [
-                .font: NSFont.systemFont(ofSize: 22, weight: .medium), .foregroundColor: NSColor.white
-            ])
-            let size = message.size()
-            let box = CGRect(x: bounds.midX - size.width / 2 - 24, y: bounds.midY - size.height / 2 - 16,
-                             width: size.width + 48, height: size.height + 32)
-            NSColor(calibratedRed: 0.12, green: 0.15, blue: 0.18, alpha: 0.92).setFill()
-            NSBezierPath(roundedRect: box, xRadius: 14, yRadius: 14).fill()
-            message.draw(at: CGPoint(x: box.minX + 24, y: box.minY + 16))
-        }
+        let theme = interfaceStyle.palette
+        let heading = NSAttributedString(string: title, attributes: [
+            .font: interfaceStyle.isRetro ? NSFont.monospacedSystemFont(ofSize: 20, weight: .semibold)
+                : NSFont(name: "Georgia", size: 23) ?? NSFont.systemFont(ofSize: 23),
+            .foregroundColor: NSColor(theme.ink)
+        ])
+        let shortcut = NSAttributedString(string: "Esc to cancel", attributes: [
+            .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .medium),
+            .foregroundColor: NSColor(theme.secondaryInk)
+        ])
+        let headingSize = heading.size(), shortcutSize = shortcut.size()
+        let size = CGSize(width: max(headingSize.width, shortcutSize.width) + 40,
+                          height: headingSize.height + shortcutSize.height + 30)
+        let box = CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2,
+                         width: size.width, height: size.height).integral
+        let scale = window?.backingScaleFactor ?? 1
+        let outline = NSBezierPath(rect: box.insetBy(dx: 0.5 / scale, dy: 0.5 / scale))
+        NSColor(theme.panelHeader).setFill(); outline.fill()
+        NSColor(theme.border).setStroke(); outline.lineWidth = 1 / scale; outline.stroke()
+        heading.draw(at: CGPoint(x: box.midX - headingSize.width / 2, y: box.maxY - headingSize.height - 12))
+        shortcut.draw(at: CGPoint(x: box.midX - shortcutSize.width / 2, y: box.minY + 11))
     }
 }
 

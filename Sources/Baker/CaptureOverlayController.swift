@@ -303,7 +303,7 @@ struct CaptureCardView: View {
     }
     private var imageCard: some View {
         ZStack(alignment: .bottom) {
-            interfaceStyle.shape(14).fill(interfaceStyle.isRetro ? AnyShapeStyle(interfaceStyle.palette.surface) : AnyShapeStyle(.regularMaterial))
+            interfaceStyle.shape(14).fill(interfaceStyle.palette.surface)
             CaptureDragView(image: thumbnail, file: model.captureURL(record), temporary: model.isPending(record), edit: edit, completed: {
                 if model.isPending(record) {
                     Task { if await model.discardPendingCapture(record, message: "Capture sent.") { dismiss() } }
@@ -331,20 +331,20 @@ struct CaptureCardView: View {
                 if position.topmostID == record.id {
                     Button { position.onRight.toggle() } label: {
                         Image(systemName: position.symbol).font(.system(size: 12, weight: .medium))
-                            .frame(width: 24, height: 24).background(interfaceStyle.isRetro ? AnyShapeStyle(interfaceStyle.palette.panelHeader) : AnyShapeStyle(.ultraThinMaterial), in: interfaceStyle.shape(12))
+                            .frame(width: 24, height: 24).background(interfaceStyle.palette.panelHeader, in: interfaceStyle.shape(12))
                     }.buttonStyle(.plain).help(position.actionTitle).accessibilityLabel(position.actionTitle)
                 }
                 Spacer()
                 if state.hovering {
                     Button(action: discard) {
                         Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
-                            .frame(width: 24, height: 24).background(interfaceStyle.isRetro ? AnyShapeStyle(interfaceStyle.palette.panelHeader) : AnyShapeStyle(.ultraThinMaterial), in: interfaceStyle.shape(12))
+                            .frame(width: 24, height: 24).background(interfaceStyle.palette.panelHeader, in: interfaceStyle.shape(12))
                     }.buttonStyle(.plain).help(model.isPending(record) ? "Discard capture" : "Move capture to Trash").accessibilityLabel("Discard capture")
                 }
             }.padding(8)
         }
         .clipShape(interfaceStyle.shape(14))
-        .overlay(interfaceStyle.shape(14).strokeBorder(interfaceStyle.isRetro ? interfaceStyle.palette.border : .white.opacity(0.2), lineWidth: 1))
+        .overlay(interfaceStyle.shape(14).strokeBorder(interfaceStyle.palette.border, lineWidth: 1))
         .padding(3).onHover { value in withAnimation(BakerMotion.selection(reduced: reduceMotion)) { state.hovering = value }; if !value { state.copied = false } }
         .bakerContextMenu {
             BakerMenuItem("Copy") { Task { _ = await model.copyCapture(record) } }

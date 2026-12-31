@@ -10,7 +10,7 @@ On first launch, choose **On This Mac** or **iCloud Drive** for captures, formul
 
 Quick Start introduces formulas, the workspace, copy formats, scrolling, recording and history. Allow Screen Recording before practising, or continue without capturing. The guide resumes after a requested reopen.
 
-Use the step list, Back and Next to move around. Skip Tour closes the guide. Reopen it from **Baker → Quick Start…** or **Settings → General**. Practice saves and copies a normal capture. Recording starts only after you choose a region and press Record.
+Use the step list, Back and Next to move around. Skip Tour closes the guide. Reopen it from **Baker → Quick Start…** or the **Quick Start…** button in the Settings sidebar. Practice saves and copies a normal capture. Recording starts only after you choose a region and press Record.
 
 ## Install with Homebrew
 
@@ -42,8 +42,8 @@ Formula models live under `~/Library/Application Support/Baker/Models` and work 
 
 ## Daily use
 
-Use the menu to capture, record or convert a PDF. **Open Workspace** brings together Files, Formula, Text Result, Last Export and Capture History. Set global shortcuts in **Settings → Shortcuts** and your save folder in **Settings → Storage**. Close a workspace with its red window button; Baker continues in the menu bar. **Quit Baker** stops the app.
+Use the menu to capture, record or convert a PDF. **Open Workspace** shows Files, Formula, Text, History and Export on the left. Choose **Text** for recognised text or **Export** for the last export. Set global shortcuts in **Settings → Shortcuts** and your save folder in **Settings → Storage**. Close a workspace with its red window button; Baker continues in the menu bar. **Quit Baker** stops the app.
 
 ## Appearance and storage
 
-In **Settings → General**, choose **System**, **Light** or **Dark**. Light appearance uses neutral surfaces. Storage groups the save folder, history, caches and presets. Clipboard options live in Capture. The sidebar shows Baker’s version.
+In **Settings → General**, choose Retro or Broadsheet, then set **Color mode** to **System**, **Light** or **Dark**. Storage groups the save folder, history, caches and presets. Clipboard options live in Capture. The sidebar shows Baker’s version.

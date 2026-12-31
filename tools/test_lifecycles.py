@@ -13,11 +13,11 @@ out = a.output.resolve()
 if out == root or root in out.parents:
     p.error('Keep evidence outside the repository')
 out.mkdir(parents=True, exist_ok=True)
-settings = (root/'Sources/Baker/BakerSettings.swift').read_text()
+settings = (root/'Sources/Baker/Settings/BakerSettings.swift').read_text()
 state = settings[settings.index('enum SettingsPage:'):settings.index('struct BakerSettings:')]
-window = '\n'.join((root/name).read_text() for name in ['Sources/BakerCore/BakerError.swift', 'Sources/Baker/WorkspaceWindows.swift'])
+window = '\n'.join((root/name).read_text() for name in ['Sources/BakerCore/BakerError.swift', 'Sources/Baker/Workspace/WorkspaceWindows.swift'])
 window += '\nimport SwiftUI\n' + state
-workspace = (root/'Sources/Baker/BakerWorkspace.swift').read_text()
+workspace = (root/'Sources/Baker/Workspace/BakerWorkspace.swift').read_text()
 window += '\n' + workspace[workspace.index('enum BakerWorkspaceRoute'):workspace.index('struct BakerWorkspace:')]
 window += (root/'Tests/BakerWindowLifecycleRegression/main.swift').read_text()
 pdf = '\n'.join(f.read_text().replace('Bundle.module', 'Bundle.main') for f in sorted((root/'Sources/BakerCore').glob('*.swift')))

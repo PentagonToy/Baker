@@ -9,7 +9,7 @@ struct BakerMenuGroup: Identifiable {
         .init(id: "capture", title: "Capture", entries: [
             ("captureRegion", "Capture Area"), ("captureFormula", "Recognise Formula"),
             ("captureText", "Copy Text from Screen"), ("captureScroll", "Capture Scrolling Area"),
-            ("recordScreen", "Record Screen…"), ("captureScan", "Scan to PDF…"),
+            ("pickColor", "Pick Color"), ("recordScreen", "Record Screen…"), ("captureScan", "Scan to PDF…"),
             ("captureAll", "Capture Display"), ("captureWindow", "Capture Window…"), ("repeatCaptureArea", "Repeat Capture Area")
         ]),
         .init(id: "files", title: "Workspace", entries: [
@@ -78,6 +78,7 @@ struct BakerMenuLayout: Codable, Equatable {
         guard entries[group.id] == nil else { return [] }
         switch group.id {
         case "capture": return ["captureAll", "captureWindow", "repeatCaptureArea"]
+        case "files": return ["pasteImage", "readClipboard"]
         case "recent": return ["showPreview", "showResult", "showExport"]
         default: return []
         }
@@ -117,16 +118,16 @@ struct MenuLayoutSettings: View {
     init(preferences: UserDefaults = .standard) { _draft = StateObject(wrappedValue: MenuLayoutDraft(preferences: preferences)) }
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Drag the handles to reorder groups or commands within a group. Untick a command to hide it. Reordering commands in a group makes its commands appear together at the top level.")
-                .font(BakerTypography.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("Drag to reorder groups or commands. Moving a command brings its group’s submenu items into the main menu.")
+                .font(interfaceStyle.bodyFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ForEach(draft.value.orderedGroups) { group in
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text(group.title).font(.headline)
+                        Text(group.title).font(interfaceStyle.sectionFont)
                         Spacer()
                         handle(group.id, name: group.title, group: nil)
                     }.contentShape(Rectangle())
-                        .dropDestination(for: String.self) { items, _ in draft.drop(items, on: group.id, group: nil) }
+                        .dropDestination(for: String.self) { items, _ in _ = draft.drop(items, on: group.id, group: nil) }
                     ForEach(draft.value.orderedEntries(group), id: \.self) { id in
                         HStack {
                             Toggle(group.entries.first(where: { $0.id == id })?.title ?? id,
@@ -136,19 +137,19 @@ struct MenuLayoutSettings: View {
                             Spacer()
                             handle(id, name: group.entries.first(where: { $0.id == id })?.title ?? id, group: group.id)
                         }.contentShape(Rectangle())
-                            .dropDestination(for: String.self) { items, _ in draft.drop(items, on: id, group: group.id) }
+                            .dropDestination(for: String.self) { items, _ in _ = draft.drop(items, on: id, group: group.id) }
                     }
-                }.padding(18).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(14))
+                }.padding(.vertical, 4)
             }
-            Text("Settings, Quit and active Stop/Cancel commands remain available. Hidden commands keep their assigned global shortcuts.")
-                .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk).fixedSize(horizontal: false, vertical: true)
+            Text("Turn off a command to hide it. Its shortcut still works.")
+                .font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Restore Defaults") { draft.value = BakerMenuLayout() }
                 Spacer()
                 Button("Revert") { draft.value = draft.applied }.disabled(draft.value == draft.applied)
                 Button("Apply", action: draft.apply).buttonStyle(BakerButtonStyle(prominent: true)).disabled(draft.value == draft.applied)
             }
-            Text("Apply updates the next menu opening. No restart is needed.").font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk).fixedSize(horizontal: false, vertical: true)
+            Text("Changes appear the next time you open the menu.").font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk).fixedSize(horizontal: false, vertical: true)
         }
     }
     private func handle(_ id: String, name: String, group: String?) -> some View {

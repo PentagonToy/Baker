@@ -31,18 +31,18 @@ struct ScanSetup: View {
                 source.frame(width: 300)
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 7) {
-                        Text("Capture").font(BakerTypography.section)
+                        Text("Capture").font(interfaceStyle.sectionFont)
                         BakerSegmentedPicker(title: "Capture region", selection: $session.sourceChoice,
                             choices: [("Window", .window), ("Area", .area)]).frame(height: 32)
                     }
                     VStack(alignment: .leading, spacing: 7) {
-                        Text("Next page").font(BakerTypography.section)
+                        Text("Next page").font(interfaceStyle.sectionFont)
                         BakerSegmentedPicker(title: "Next-page action", selection: $session.advanceChoice,
                             choices: [("→", .arrow), ("↓", .down), ("Click", .click)]).frame(height: 32)
                             .help("Use Right Arrow, Down Arrow or a next-page button chosen on the window preview.")
                     }
                     HStack {
-                        Text("Delay").font(BakerTypography.section)
+                        Text("Delay").font(interfaceStyle.sectionFont)
                         Spacer(minLength: 8)
                         ScanDelayField(seconds: $session.turnDelay)
                     }
@@ -50,7 +50,7 @@ struct ScanSetup: View {
             }.padding(.horizontal, 24).padding(.bottom, 22)
             if !session.accessibilityAllowed {
                 HStack {
-                    Label("Auto Scan requires control access", systemImage: "lock").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                    Label("Auto Scan requires control access", systemImage: "lock").font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                     Spacer()
                     Button("Allow…", action: session.openAccessibilitySettings).buttonStyle(BakerButtonStyle())
                 }.padding(.horizontal, 24).padding(.bottom, 16)
@@ -78,14 +78,14 @@ struct ScanSetup: View {
                     } else {
                         VStack(spacing: 10) {
                             Image(systemName: "macwindow.badge.plus").font(.system(size: 30, weight: .light))
-                            Text(session.sourceName == nil ? "Choose Window…" : "Preview unavailable").font(BakerTypography.section)
+                            Text(session.sourceName == nil ? "Choose Window…" : "Preview unavailable").font(interfaceStyle.sectionFont)
                         }.foregroundStyle(.secondary)
                     }
                 }.frame(height: 174).clipShape(interfaceStyle.shape(12))
                     .overlay(interfaceStyle.shape(12).strokeBorder(interfaceStyle.palette.border))
                 if let name = session.sourceName {
                     HStack(spacing: 6) {
-                        Text(name).font(BakerTypography.supporting).lineLimit(1).truncationMode(.middle)
+                        Text(name).font(interfaceStyle.supportingFont).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 0)
                         Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.secondary)
                     }

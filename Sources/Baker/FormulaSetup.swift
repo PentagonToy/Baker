@@ -231,7 +231,7 @@ struct FormulaSetupView: View {
             }.frame(minHeight: 30)
             HStack {
                 Label(setup.ready ? "Ready on this Mac" : "Prepare formula recognition", systemImage: setup.ready ? "checkmark.circle.fill" : "arrow.down.circle")
-                    .font(BakerTypography.section).foregroundStyle(setup.ready ? interfaceStyle.palette.success : Color.primary)
+                    .font(interfaceStyle.sectionFont).foregroundStyle(setup.ready ? interfaceStyle.palette.success : Color.primary)
                 Spacer()
                 if setup.working { Button("Cancel", action: setup.cancel) }
                 else if setup.ready {
@@ -246,10 +246,10 @@ struct FormulaSetupView: View {
             }
             if setup.working { ProgressView(value: setup.progress) }
             if !setup.ready || setup.working || setup.failure != nil {
-                Text(setup.message).font(BakerTypography.supporting).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(setup.message).font(interfaceStyle.supportingFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Text(setup.engine.summary).font(BakerTypography.supporting).foregroundStyle(.secondary)
-            Text("Downloaded separately. Used for local formula recognition.").font(BakerTypography.supporting).foregroundStyle(.secondary)
+            Text(setup.engine.summary).font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
+            Text("Downloaded separately. Used for local formula recognition.").font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
         }.buttonStyle(BakerButtonStyle())
     }
 }

@@ -21,16 +21,15 @@ struct FilesWorkspace: View {
         let preparingEngine = inbox.running && !model.busy && pdfSetup.working
             && hasWaitingDocuments && inbox.sourceOutput.conversion != nil
         VStack(alignment: .leading, spacing: 16) {
-            header
             if inbox.items.isEmpty {
                 importSurface
-                Spacer(minLength: 0)
             } else {
+                header
                 HStack {
                     if hasWaitingDocuments || (inbox.running && inbox.items.contains { $0.source.isDocument }) {
                         HStack(spacing: 8) {
-                            Text("Source output").foregroundStyle(interfaceStyle.palette.secondaryInk)
-                            BakerDropdown(title: "Source output", selection: $inbox.sourceOutput,
+                            Text("Output format").foregroundStyle(interfaceStyle.palette.secondaryInk)
+                            BakerDropdown(title: "Output format", selection: $inbox.sourceOutput,
                                 choices: SourceOutput.allCases.map { ($0.rawValue, $0) })
                         }.disabled(model.busy || inbox.running)
                     }
@@ -66,17 +65,19 @@ struct FilesWorkspace: View {
                         .frame(maxWidth: .infinity, minHeight: 34)
                         .background(interfaceStyle.palette.panelHeader)
                 }
-                .bakerDropTarget(active: inbox.targeted && canImport, radius: 10)
+                .background(interfaceStyle.palette.surface)
                 .clipShape(interfaceStyle.shape(10))
             }
             if !inbox.message.isEmpty {
                 Text(inbox.message).font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .bakerDropTarget(active: inbox.targeted && canImport)
         .onDrop(of: [UTType.fileURL.identifier], isTargeted: $inbox.targeted, perform: receive)
         .sheet(isPresented: $showingWebImport) { WebImportView(add: inbox.addWebContent) }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: inbox.targeted)
-        .buttonStyle(BakerButtonStyle()).font(interfaceStyle.bodyFont).tint(interfaceStyle.palette.accent).padding(interfaceStyle.workspaceInset).foregroundStyle(interfaceStyle.palette.ink).background(interfaceStyle.palette.background).frame(minWidth: 680, minHeight: 520)
+        .buttonStyle(BakerButtonStyle()).font(interfaceStyle.bodyFont).tint(interfaceStyle.palette.accent).padding(interfaceStyle.workspaceInset).foregroundStyle(interfaceStyle.palette.ink).background(interfaceStyle.palette.background).frame(minWidth: 680, minHeight: 480)
     }
     private var canImport: Bool { !model.busy && !inbox.running }
 
@@ -84,38 +85,66 @@ struct FilesWorkspace: View {
         HStack(alignment: .center) {
             Text("Files").font(interfaceStyle.title).accessibilityAddTraits(.isHeader)
             Spacer()
-            if !inbox.items.isEmpty {
-                Button("Add Files…", action: inbox.browse).disabled(!canImport)
-            }
+            Button("Add Files…", action: inbox.browse).disabled(!canImport)
             BakerMenu {
                 BakerMenuItem("Import Web Content…") { showingWebImport = true }
                 BakerMenuItem.separator
                 BakerMenuItem("Open Clipboard Image") { model.pasteImage() }
                 BakerMenuItem("Read Clipboard Image Text") { model.pasteImage(recogniseText: true) }
-            } label: { Label("Other Sources", systemImage: "plus") }
+            } label: { Label("Other Sources", systemImage: "square.and.arrow.down") }
                 .fixedSize().frame(height: 32).disabled(!canImport)
         }
         .bakerHeadingRule()
     }
 
     private var importSurface: some View {
-        HStack(spacing: 24) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Drop images or PDFs").font(interfaceStyle.emptyStateTitle)
-                Text("Convert PDFs to Markdown or LaTeX, or import images.")
-                    .foregroundStyle(interfaceStyle.palette.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Import").font(interfaceStyle.intakeTitle).accessibilityAddTraits(.isHeader)
+                .padding(.bottom, 16)
+            BakerRule()
+            sourceRow("Images & PDFs", symbol: "folder", note: "Drop files anywhere in this pane") {
                 Button("Choose Files…", action: inbox.browse)
                     .buttonStyle(BakerButtonStyle(prominent: true))
-                    .disabled(!canImport)
-                    .padding(.top, 4)
             }
-            Spacer(minLength: 0)
-            WorkspaceArtwork(symbol: "doc.on.doc")
+            Divider()
+            sourceRow("Web page", symbol: "link") {
+                Button("Enter URL…") { showingWebImport = true }
+            }
+            Divider()
+            sourceRow("Clipboard image", symbol: "clipboard") {
+                Button("Open Image") { model.pasteImage() }
+                Button("Extract Text") { model.pasteImage(recogniseText: true) }
+            }
+            BakerRule()
+            HStack(spacing: 16) {
+                Text("PDF & web output").font(interfaceStyle.controlFont)
+                Spacer()
+                BakerSegmentedPicker(title: "Output format", selection: $inbox.sourceOutput,
+                    choices: SourceOutput.allCases.map { ($0.rawValue, $0) })
+                    .frame(width: 288, height: 32)
+            }
+            .padding(.top, 20)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .bakerDropTarget(active: inbox.targeted && canImport, radius: 12)
+        .disabled(!canImport)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func sourceRow<Actions: View>(_ title: String, symbol: String, note: String? = nil,
+                                          @ViewBuilder actions: () -> Actions) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .regular))
+                .frame(width: 20).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(interfaceStyle.sectionFont)
+                if let note {
+                    Text(note).font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                }
+            }
+            Spacer(minLength: 8)
+            actions()
+        }
+        .frame(minHeight: 72)
     }
 
     private func fileRow(_ file: InboxFile) -> some View {

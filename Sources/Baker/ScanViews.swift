@@ -18,8 +18,8 @@ struct ScanControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Label("Scan", systemImage: "doc.viewfinder").font(BakerTypography.section)
-                Text(session.pageCountLabel).font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Label("Scan", systemImage: "doc.viewfinder").font(interfaceStyle.sectionFont)
+                Text(session.pageCountLabel).font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                 Spacer()
                 Button { state.options.toggle() } label: { Image(systemName: "slider.horizontal.3") }
                     .buttonStyle(.plain).help("Auto turn options").accessibilityLabel("Scan options")
@@ -36,14 +36,14 @@ struct ScanControls: View {
                 }
                 Button("Review", action: session.review).buttonStyle(BakerButtonStyle()).disabled(session.pages.isEmpty && session.working)
             }
-            Text(session.message).font(BakerTypography.supporting).foregroundStyle(.secondary).lineLimit(2)
+            Text(session.message).font(interfaceStyle.supportingFont).foregroundStyle(.secondary).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }.padding(14).frame(width: 448, height: 126).background(interfaceStyle.palette.background, in: interfaceStyle.shape(12))
             .overlay(interfaceStyle.shape(12).strokeBorder(interfaceStyle.palette.border)).tint(interfaceStyle.palette.accent)
     }
     private var autoOptions: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Auto turn").font(BakerTypography.section)
+            Text("Auto turn").font(interfaceStyle.sectionFont)
             HStack {
                 Text("Delay")
                 Spacer()
@@ -51,7 +51,7 @@ struct ScanControls: View {
             }
             if !AXIsProcessTrusted() {
                 Text("Control access needed")
-                    .font(BakerTypography.supporting).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(interfaceStyle.supportingFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("Allow…", action: session.openAccessibilitySettings).buttonStyle(BakerButtonStyle())
             } else if !session.automaticSession {
                 Button("Start Auto Turn") { state.options = false; session.toggleAuto() }
@@ -71,8 +71,8 @@ struct ScanReview: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Label("Scan", systemImage: "doc.viewfinder").font(BakerTypography.section)
-                Text(session.pageCountLabel).foregroundStyle(.secondary).font(BakerTypography.supporting)
+                Label("Scan", systemImage: "doc.viewfinder").font(interfaceStyle.sectionFont)
+                Text(session.pageCountLabel).foregroundStyle(.secondary).font(interfaceStyle.supportingFont)
                 BakerMenu {
                     BakerMenuItem("Discard Scan…", role: .destructive) { state.confirmDiscard = true }
                 } label: { Image(systemName: "ellipsis") }.fixedSize().disabled(session.working).accessibilityLabel("Scan actions")
@@ -102,7 +102,7 @@ struct ScanReview: View {
             if !session.pages.isEmpty {
                 Divider()
                 HStack(spacing: 8) {
-                    Text("Page \(index + 1) of \(session.pages.count)").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                    Text("Page \(index + 1) of \(session.pages.count)").font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                     Spacer()
                     Button { session.moveSelected(-1) } label: { Image(systemName: "arrow.left") }
                         .disabled(index == 0 || session.working).help("Move page earlier").accessibilityLabel("Move page earlier")
@@ -125,7 +125,7 @@ struct ScanReview: View {
                                 } label: {
                                     VStack(spacing: 5) {
                                         ScanPagePreview(draft: session.draft, page: page, maximum: 160).frame(width: 76, height: 72)
-                                        Text("\(i + 1)").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                                        Text("\(i + 1)").font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                                     }.padding(6).background(session.selected == page.id ? interfaceStyle.palette.accent.opacity(0.15) : .clear,
                                         in: interfaceStyle.shape(8))
                                         .overlay(interfaceStyle.shape(8).strokeBorder(session.selected == page.id ? interfaceStyle.palette.accent : .clear))
@@ -140,14 +140,14 @@ struct ScanReview: View {
             HStack(spacing: 12) {
                 if session.phase == .exporting {
                     ProgressView().controlSize(.small)
-                    Text(session.message).font(BakerTypography.supporting).foregroundStyle(.secondary)
+                    Text(session.message).font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                     Spacer()
                     Button("Cancel Saving", action: session.cancelExport).buttonStyle(BakerButtonStyle())
                 } else {
-                    Toggle("Searchable text", isOn: $session.searchable).toggleStyle(BakerToggleStyle()).font(BakerTypography.supporting).disabled(session.working)
+                    Toggle("Searchable text", isOn: $session.searchable).toggleStyle(BakerToggleStyle()).font(interfaceStyle.supportingFont).disabled(session.working)
                         .help("Use on-device text recognition while saving. The page images stay unchanged.")
                     Spacer()
-                    Text(session.message).font(BakerTypography.supporting).foregroundStyle(.secondary).lineLimit(2)
+                    Text(session.message).font(interfaceStyle.supportingFont).foregroundStyle(.secondary).lineLimit(2)
                 }
             }.padding(16)
         }.background(interfaceStyle.palette.background).tint(interfaceStyle.palette.accent)

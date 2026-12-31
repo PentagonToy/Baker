@@ -11,13 +11,44 @@ enum CaptureHistoryItem: Identifiable {
     var id: UUID { switch self { case .image(let r): return r.id; case .recording(let r): return r.id } }
     var filename: String { switch self { case .image(let r): return r.fileName; case .recording(let r): return r.fileName } }
     var date: Date { switch self { case .image(let r): return r.createdAt; case .recording(let r): return r.createdAt } }
+
+    // CaptureArchive supplies newest-first captures. Recordings may arrive in any order.
+    static func filtered(captures: [CaptureRecord], recordings: [RecordingRecord], filter: CaptureHistoryFilter,
+                         query: String, matches: Set<UUID>?, isFormula: (UUID) -> Bool) -> [Self] {
+        var items: [Self] = []
+        if filter != .videos && filter != .gifs && (query.isEmpty || matches?.isEmpty == false) {
+            if filter == .all && query.isEmpty { items.reserveCapacity(captures.count + recordings.count) }
+            for record in captures {
+                guard query.isEmpty || matches?.contains(record.id) == true else { continue }
+                if filter == .all || filter.includes(formula: isFormula(record.id)) {
+                    items.append(.image(record))
+                }
+            }
+        }
+        guard !recordings.isEmpty, filter == .all || filter == .videos || filter == .gifs else { return items }
+        let imageCount = items.count
+        for record in recordings {
+            if filter == .videos && record.isGIF || filter == .gifs && !record.isGIF { continue }
+            if query.isEmpty || record.fileName.localizedCaseInsensitiveContains(query) {
+                items.append(.recording(record))
+            }
+        }
+        if items.count > imageCount { items.sort { $0.date > $1.date } }
+        return items
+    }
 }
+
 @MainActor enum CaptureHistoryPresentation {
     private static let relativeDate: RelativeDateTimeFormatter = {
         let value = RelativeDateTimeFormatter(); value.unitsStyle = .abbreviated; return value
     }()
     static func age(_ date: Date, relativeTo now: Date = Date()) -> String { abs(date.timeIntervalSince(now)) < 30 ? "Just now" : relativeDate.localizedString(for: date, relativeTo: now) }
 }
+struct ThumbnailIdentity: Equatable {
+    let id: UUID
+    let revision: Int
+}
+
 struct CaptureSearchIdentity: Equatable {
     let query: String
     let revision: Int
@@ -45,24 +76,16 @@ struct CaptureHistoryView: View {
     private var searching: Bool { !query.isEmpty && state.searchResult?.identity != searchIdentity }
 
     private func items() -> [CaptureHistoryItem] {
-        let query = query
-        let matches = state.searchResult?.identity == searchIdentity ? state.searchResult?.matches : nil
-        let records = model.captures.filter {
-            state.filter.includes(formula: model.savedFormulas[$0.id] != nil) && (query.isEmpty || matches?.contains($0.id) == true)
-        }
-        let media = model.recordings.filter {
-            (state.filter == .all || (state.filter == .gifs && $0.isGIF) || (state.filter == .videos && !$0.isGIF))
-                && (query.isEmpty || $0.fileName.localizedCaseInsensitiveContains(query))
-        }
-        var result: [CaptureHistoryItem] = records.map { CaptureHistoryItem.image($0) }
-        result.append(contentsOf: media.map { CaptureHistoryItem.recording($0) })
-        result.sort { (first: CaptureHistoryItem, second: CaptureHistoryItem) -> Bool in first.date > second.date }
-        return result
+        let identity = searchIdentity
+        let matches = state.searchResult?.identity == identity ? state.searchResult?.matches : nil
+        let formulas = model.savedFormulas
+        return CaptureHistoryItem.filtered(captures: model.captures, recordings: model.recordings,
+            filter: state.filter, query: identity.query, matches: matches) { formulas[$0] != nil }
     }
     var body: some View {
         let identity = searchIdentity
         return historyContent
-            .buttonStyle(BakerButtonStyle()).padding(20).font(interfaceStyle.bodyFont).tint(interfaceStyle.palette.accent).background(interfaceStyle.palette.background)
+            .buttonStyle(BakerButtonStyle()).padding(interfaceStyle.workspaceInset).font(interfaceStyle.bodyFont).tint(interfaceStyle.palette.accent).background(interfaceStyle.palette.background)
             .frame(minWidth: 720, minHeight: 460)
             .onChange(of: state.query) { state.limit = 100; selection.removeAll() }
             .onChange(of: state.filter) { state.limit = 100; selection.removeAll() }
@@ -165,7 +188,7 @@ struct CaptureHistoryView: View {
         } else {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 16)], spacing: 16) {
-                    ForEach(Array(items.prefix(state.limit))) { item in
+                    ForEach(items.prefix(state.limit)) { item in
                         Group {
                             switch item {
                             case .image(let record):
@@ -296,7 +319,7 @@ private struct CaptureHistoryCard: View {
                 BakerMenuItem("Copy Image") { Task { state.copied = await model.copyCapture(record) } }
                 BakerMenuItem("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.captureURL(record)]) }
             }
-            .task(id: record.id.uuidString + ":" + String(model.historyRevision)) {
+            .task(id: ThumbnailIdentity(id: record.id, revision: model.historyRevision)) {
                 state.error = false
                 do {
                     let image = try await model.thumbnail(record)
@@ -346,8 +369,9 @@ private struct RecordingHistoryCard: View {
                 BakerMenuItem("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             }
             .task(id: record.id) {
-                do { let image = try await model.recordingThumbnail(record); if !Task.isCancelled { state.image = image } }
-                catch { state.error = true }
+                state.error = false
+                do { state.image = try await model.recordingThumbnail(record) }
+                catch is CancellationError {} catch { if !Task.isCancelled { state.error = true } }
             }
             .task(id: state.copied) { await state.clearCopyFeedback() }
             .onDisappear { state.image = nil }

@@ -127,7 +127,7 @@ private struct CaptureWindowGrid: View {
             HStack {
                 Text(state.refreshFailed ? "Couldn’t refresh windows. Try again."
                      : matches.count == 1 ? "1 window" : "\(matches.count) windows")
-                    .font(BakerTypography.supporting).foregroundStyle(.secondary)
+                    .font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { select(nil) }.buttonStyle(BakerButtonStyle()).keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 20).padding(.vertical, 12)
@@ -163,9 +163,9 @@ private struct CaptureWindowCard: View {
                         Image(nsImage: icon).resizable().frame(width: 26, height: 26)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(window.owningApplication?.applicationName ?? "Application").font(BakerTypography.section).lineLimit(1)
+                        Text(window.owningApplication?.applicationName ?? "Application").font(interfaceStyle.sectionFont).lineLimit(1)
                         Text(window.title.flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled window")
-                            .font(BakerTypography.supporting).foregroundStyle(.secondary).lineLimit(1)
+                            .font(interfaceStyle.supportingFont).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }

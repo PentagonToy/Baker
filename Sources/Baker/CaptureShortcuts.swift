@@ -15,6 +15,14 @@ struct CaptureShortcut: Codable, Equatable {
         return flags
     }
 
+    // Older bindings may have saved the shifted character in their label.
+    var displayLabel: String {
+        let key = menuKey
+        guard let scalar = key.unicodeScalars.first, scalar.value > 32, scalar.value != 127,
+              !(0xF700...0xF8FF).contains(scalar.value) else { return label }
+        return String(label.prefix { "⌃⌥⇧⌘".contains($0) }) + key.uppercased()
+    }
+
     var menuKey: String {
         guard keyCode <= UInt16.max else { return "" }
         let special: [UInt32: String] = [48:"\t",49:" ",36:"\r",76:"\u{3}",53:"\u{1b}",51:"\u{8}",
@@ -47,7 +55,8 @@ final class CaptureShortcuts: ObservableObject {
     static let actions = [("area", "Area", "capture-area"), ("scroll", "Scrolling", "capture-scroll"),
                           ("text", "Text", "capture-text"), ("formula", "Formula", "capture-formula"),
                           ("video", "Video", "record-video"), ("gif", "GIF", "record-gif"),
-                          ("all", "All", "capture-all"), ("repeat", "Repeat Area", "capture-repeat"), ("window", "Window", "macwindow"), ("scan", "Scan / Add Page", "doc.viewfinder")]
+                          ("all", "Display", "capture-all"), ("repeat", "Repeat Area", "capture-repeat"), ("window", "Window", "macwindow"), ("scan", "Scan / Add Page", "doc.viewfinder"),
+                          ("color", "Pick Color", "eyedropper")]
     @Published private(set) var bindings: [String: CaptureShortcut] = [:]
     @Published var message: String?
     private var registrations: [String: EventHotKeyRef] = [:]
@@ -119,34 +128,57 @@ final class CaptureShortcuts: ObservableObject {
 }
 
 struct ShortcutRecorder: NSViewRepresentable {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
+    let name: String
     let binding: CaptureShortcut?
     let changed: (CaptureShortcut?) -> Bool
     let recordingChanged: (Bool) -> Void
     func makeNSView(context: Context) -> ShortcutButton { ShortcutButton() }
     func updateNSView(_ button: ShortcutButton, context: Context) {
-        button.idleTitle = binding?.label ?? "Record Shortcut"
-        if !button.recording { button.title = button.idleTitle }
+        button.configure(name: name, binding: binding, style: interfaceStyle)
         button.changed = changed; button.recordingChanged = recordingChanged
     }
 }
 final class ShortcutButton: NSButton {
     var changed: ((CaptureShortcut?) -> Bool)?
     var recordingChanged: ((Bool) -> Void)?
-    var idleTitle = "Record Shortcut"
+    private var shortcut: String?
+    private var style = BakerInterfaceStyle.retro
     private(set) var recording = false
     private var monitor: Any?
     private var resignation: NSObjectProtocol?
     override var acceptsFirstResponder: Bool { true }
     override init(frame: NSRect) {
-        super.init(frame: frame); bezelStyle = .rounded; target = self; action = #selector(record)
-        toolTip = "Click, then press a shortcut. Escape cancels; Delete clears."
-        setAccessibilityLabel("Record shortcut")
+        super.init(frame: frame)
+        isBordered = false
+        target = self
+        action = #selector(record)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    func configure(name: String, binding: CaptureShortcut?, style: BakerInterfaceStyle) {
+        self.style = style
+        shortcut = binding?.displayLabel
+        setAccessibilityTitle("\(name) shortcut")
+        setAccessibilityLabel("\(name) shortcut")
+        toolTip = "Set a shortcut for \(name). Press Escape to cancel or Delete to clear."
+        if !recording { showTitle() }
+    }
+
+    private func showTitle(_ prompt: String? = nil) {
+        let assigned = prompt == nil && shortcut != nil
+        let font = style.isRetro && !assigned ? NSFont.monospacedSystemFont(ofSize: 12, weight: .medium)
+                                             : NSFont.systemFont(ofSize: 13, weight: .medium)
+        let ink = recording ? style.palette.accent : (shortcut == nil ? style.palette.secondaryInk : style.palette.ink)
+        attributedTitle = NSAttributedString(string: prompt ?? shortcut ?? "Set shortcut", attributes: [
+            .font: font, .foregroundColor: NSColor(ink), .kern: assigned ? 1.5 : 0
+        ])
+        setAccessibilityValue(prompt ?? shortcut ?? "Not assigned")
+    }
+
     @objc private func record() {
         if recording { finishRecording(); return }
         guard window?.makeFirstResponder(self) == true else { return }
-        recording = true; title = "Press shortcut…"; bezelColor = .controlAccentColor; recordingChanged?(true)
+        recording = true; showTitle("Press shortcut…"); recordingChanged?(true)
         resignation = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.finishRecording() }
         }
@@ -164,7 +196,7 @@ final class ShortcutButton: NSButton {
         guard recording else { return }
         if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil
         if let resignation { NotificationCenter.default.removeObserver(resignation) }; resignation = nil
-        recording = false; title = idleTitle; bezelColor = nil; recordingChanged?(false)
+        recording = false; showTitle(); recordingChanged?(false)
     }
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         if newWindow == nil { finishRecording() }
@@ -181,17 +213,18 @@ final class ShortcutButton: NSButton {
         if (event.keyCode == 51 || event.keyCode == 117) && flags.isEmpty {
             if changed?(nil) == true { finishRecording(); window?.makeFirstResponder(nil) }; return
         }
-        guard flags.contains(.command) || flags.contains(.control) else { title = "Include ⌘ or ⌃"; return }
+        guard flags.contains(.command) || flags.contains(.control) else { showTitle("Include ⌘ or ⌃"); return }
         var modifiers: UInt32 = 0, prefix = ""
         for (flag, carbon, glyph) in [(NSEvent.ModifierFlags.control, controlKey, "⌃"), (.option, optionKey, "⌥"), (.shift, shiftKey, "⇧"), (.command, cmdKey, "⌘")] {
             if flags.contains(flag) { modifiers |= UInt32(carbon); prefix += glyph }
         }
         let special: [UInt16: String] = [48:"⇥",49:"Space",36:"↩",76:"⌤",53:"⎋",51:"⌫",117:"⌦",123:"←",124:"→",125:"↓",126:"↑",115:"↖",119:"↘",116:"⇞",121:"⇟"]
         let function: [UInt16: String] = [122:"F1",120:"F2",99:"F3",118:"F4",96:"F5",97:"F6",98:"F7",100:"F8",101:"F9",109:"F10",103:"F11",111:"F12"]
-        guard let key = special[event.keyCode] ?? function[event.keyCode] ?? event.charactersIgnoringModifiers?.uppercased(), !key.isEmpty else { return }
+        let character = event.characters(byApplyingModifiers: []) ?? event.charactersIgnoringModifiers
+        guard let key = special[event.keyCode] ?? function[event.keyCode] ?? character?.uppercased(), !key.isEmpty else { return }
         if changed?(CaptureShortcut(keyCode: UInt32(event.keyCode), modifiers: modifiers, label: prefix + key)) == true {
             finishRecording(); window?.makeFirstResponder(nil)
-        } else { title = "Try another shortcut…" }
+        } else { showTitle("Try another key…") }
     }
     override func resignFirstResponder() -> Bool { finishRecording(); return super.resignFirstResponder() }
     deinit {
@@ -204,14 +237,23 @@ struct CaptureShortcutSettings: View {
     @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var shortcuts: CaptureShortcuts
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 4) {
             ForEach(CaptureShortcuts.actions, id: \.0) { action, title, symbol in
-                HStack {
-                    if let image = BakerImages.template(symbol, fallback: "viewfinder") { Image(nsImage: image) }
+                HStack(spacing: 8) {
+                    let icon = symbol.contains("-") ? BakerImages.template(symbol, fallback: "viewfinder") : BakerImages.system(symbol)
+                    Group {
+                        if let icon { Image(nsImage: icon) } else { Image(systemName: "viewfinder") }
+                    }.frame(width: 20).accessibilityHidden(true)
                     Text(title); Spacer()
-                    ShortcutRecorder(binding: shortcuts.bindings[action], changed: { shortcuts.set(action, $0) }, recordingChanged: { active in
+                    ShortcutRecorder(name: title, binding: shortcuts.bindings[action], changed: { shortcuts.set(action, $0) }, recordingChanged: { active in
                         if active { shortcuts.beginRecording() } else { shortcuts.endRecording() }
-                    }).frame(width: 175, height: 28)
+                    })
+                    .frame(width: 160, height: 32)
+                    .background(interfaceStyle.palette.surface, in: interfaceStyle.shape(8))
+                    .overlay {
+                        interfaceStyle.shape(8).strokeBorder(interfaceStyle.palette.border.opacity(0.6))
+                            .allowsHitTesting(false)
+                    }
                     ZStack {
                         Color.clear.accessibilityHidden(true)
                         if shortcuts.bindings[action] != nil {
@@ -223,8 +265,12 @@ struct CaptureShortcutSettings: View {
                     }.frame(width: 24, height: 28)
                 }
             }
-            Text("Use Command or Control with a key. Baker shortcuts pause while recording. Escape cancels; Delete clears.").font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
-            if let message = shortcuts.message { Text(message).font(BakerTypography.supporting).foregroundStyle(.orange) }
+            Text("Use ⌘ or ⌃ with a key. Press Esc to cancel or Delete to clear.")
+                .font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                .padding(.top, 8)
+            if let message = shortcuts.message {
+                Text(message).font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.accent)
+            }
         }
     }
 }

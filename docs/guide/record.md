@@ -4,8 +4,8 @@ Choose **Record Screen…** in the Baker menu, select an area, then choose **Vid
 
 | Format | Duration | Frame rate | Longest side |
 | --- | ---: | ---: | ---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/record-video-dark.svg"><img src="../../others/assests/symbols/record-video.svg" width="22" alt="Video"></picture> MP4 with optional system audio | 3 minutes | Up to 30 fps | 1920px |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/record-gif-dark.svg"><img src="../../others/assests/symbols/record-gif.svg" width="22" alt="GIF"></picture> Silent looping GIF | 30 seconds | Up to 10 fps | 960px |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/record-video-dark.svg"><img src="../../others/assets/symbols/record-video.svg" width="22" alt="Video"></picture> MP4 with optional system audio | 3 minutes | Up to 30 fps | 1920px |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/record-gif-dark.svg"><img src="../../others/assets/symbols/record-gif.svg" width="22" alt="GIF"></picture> Silent looping GIF | 30 seconds | Up to 10 fps | 960px |
 
 Completed recordings are saved automatically in the chosen save folder and appear in [Capture History](recent.md). **Save…** under **Last Export** in the workspace creates another copy; **Save & Copy…** also copies that file for pasting. If automatic saving fails, Baker keeps the temporary recording available for manual saving and reports the failure.
 

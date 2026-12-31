@@ -53,7 +53,7 @@ private struct StartupPermissionsView: View {
             }
             Divider()
             HStack {
-                Text("You can allow access later.").font(BakerTypography.supporting).foregroundStyle(.secondary)
+                Text("You can allow access later.").font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
                 Spacer()
                 Button("Continue", action: access.finish).buttonStyle(BakerButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
             }
@@ -64,7 +64,7 @@ private struct StartupPermissionsView: View {
     private func permissionRow(_ title: String, symbol: String, allowed: Bool, action: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
             Image(systemName: symbol).frame(width: 20).foregroundStyle(.secondary)
-            Text(title).font(BakerTypography.body)
+            Text(title).font(interfaceStyle.bodyFont)
             Spacer()
             if allowed { Image(systemName: "checkmark.circle.fill").foregroundStyle(interfaceStyle.palette.success).accessibilityLabel("Allowed") }
             else { Button("Allow…", action: action).buttonStyle(BakerButtonStyle()) }

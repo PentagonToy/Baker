@@ -42,14 +42,16 @@ struct FormulaWorkspace: View {
                     BakerSegmentedPicker(title: "Preview", selection: $state.previewMode,
                         choices: FormulaPreviewMode.allCases.map { ($0.rawValue, $0) })
                         .frame(width: 240, height: 32)
-                }.padding(.horizontal, 18).padding(.vertical, 12)
+                }.padding(.horizontal, interfaceStyle.workspaceInset).padding(.vertical, 12)
             }
             if state.showingHistory {
                 FormulaHistoryView(model: model, records: formulaRecords, format: $state.historyFormat,
                     selectedID: model.focusedFormulaID, open: select, showCaptures: showHistory)
+            } else if formulaRecords.isEmpty && result == nil {
+                inputSlot(expanded: true).padding(interfaceStyle.workspaceInset)
             } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     if let result, let record {
                         if state.previewMode != .rendered {
                             preview("Original") {
@@ -137,13 +139,13 @@ struct FormulaWorkspace: View {
                             }.padding(.horizontal, 14)
                         }
                     } else {
-                        inputSlot
+                        inputSlot(expanded: false)
                         if !formulaRecords.isEmpty {
                             FormulaHistoryView(model: model, records: Array(formulaRecords.prefix(6)), format: $state.historyFormat,
                                 selectedID: nil, recent: true, open: select, showCaptures: { state.showingHistory = true })
                         }
                     }
-                }.padding(18)
+                }.padding(interfaceStyle.workspaceInset)
             }.scrollContentBackground(.hidden)
             }
             HStack {
@@ -152,8 +154,9 @@ struct FormulaWorkspace: View {
                 if !state.showingHistory {
                     Text("\(formulaRecords.count) saved \(formulaRecords.count == 1 ? "result" : "results")").foregroundStyle(.secondary)
                 }
-            }.font(interfaceStyle.supportingFont).padding(.horizontal, 18).padding(.vertical, 10)
+            }.font(interfaceStyle.supportingFont).padding(.horizontal, interfaceStyle.workspaceInset).padding(.vertical, 10)
         }
+        .bakerDropTarget(active: state.dropTargeted && !model.busy)
         .onDrop(of: [UTType.fileURL.identifier], isTargeted: $state.dropTargeted) { providers in
             guard !model.busy, let provider = providers.first else { return false }
             provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { value, _ in
@@ -162,11 +165,10 @@ struct FormulaWorkspace: View {
             }
             return true
         }
-        .overlay { if state.dropTargeted && !model.busy && result != nil { interfaceStyle.shape(12).strokeBorder(interfaceStyle.palette.accent, lineWidth: 3).allowsHitTesting(false) } }
         .font(interfaceStyle.bodyFont).tint(interfaceStyle.palette.accent)
         .foregroundStyle(interfaceStyle.palette.ink).background(interfaceStyle.palette.background)
         .animation(nil, value: state.previewMode)
-        .frame(minWidth: 660, minHeight: 520)
+        .frame(minWidth: 660, minHeight: 480)
         .onChange(of: model.formulaInputPending) { if model.formulaInputPending { state.showingHistory = false } }
         .task(id: (model.focusedFormulaID?.uuidString ?? "") + state.previewMode.rawValue + String(state.showingHistory)) {
             state.original = nil; state.originalID = nil; state.originalError = nil
@@ -188,36 +190,48 @@ struct FormulaWorkspace: View {
             : index.flatMap { records.indices.contains($0 + 1) ? records[$0 + 1] : nil }
         let next = startingNew ? nil
             : index.flatMap { records.indices.contains($0 - 1) ? records[$0 - 1] : nil }
-        let position = index.flatMap { startingNew ? nil : "\(records.count - $0) / \(records.count)" } ?? "New"
-        return HStack(spacing: 10) {
-            Button { model.capture(scrolling: false, action: .formula) } label: { Label("Capture", systemImage: "viewfinder") }
-                .accessibilityLabel("Capture").help("Capture another formula")
-            BakerMenu {
-                BakerMenuItem("Open Image…") { model.openImage(asFormula: true) }
-                BakerMenuItem("Empty Workspace") {
-                    state.showingHistory = false
-                    model.formulaInputPending = true
-                    state.previewMode = .both
+        return HStack(spacing: 8) {
+            if state.showingHistory || (result != nil && index != nil) {
+                Button { model.capture(scrolling: false, action: .formula) } label: {
+                    Label("Capture", systemImage: "viewfinder")
                 }
-            } label: { Label("New", systemImage: "plus") }
-                .fixedSize().frame(height: 32).accessibilityLabel("New formula")
-            if !state.showingHistory && !records.isEmpty {
-                Button { if let previous { select(previous) } } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel("Previous formula").disabled(previous == nil)
-                Text(position).monospacedDigit().font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
-                Button { if let next { select(next) } } label: { Image(systemName: "chevron.right") }
-                    .accessibilityLabel("Next formula").disabled(next == nil)
+                .buttonStyle(BakerButtonStyle(prominent: true))
+                .accessibilityLabel("Capture formula")
+                BakerMenu {
+                    BakerMenuItem("Open Image…") { model.openImage(asFormula: true) }
+                    BakerMenuItem("Empty Workspace") {
+                        state.showingHistory = false
+                        model.formulaInputPending = true
+                        state.previewMode = .both
+                    }
+                } label: { Label("New", systemImage: "plus") }
+                    .fixedSize().frame(height: 32).accessibilityLabel("New formula")
+            } else {
+                Text("Image to \(model.preferredFormulaFormat.rawValue)").font(interfaceStyle.title).accessibilityAddTraits(.isHeader)
+            }
+            if !state.showingHistory {
+                if startingNew, let previous {
+                    Button { select(previous) } label: { Label("Previous", systemImage: "chevron.left") }
+                        .accessibilityLabel("Previous formula").help("Return to the previous formula")
+                } else if let index {
+                    Button { if let previous { select(previous) } } label: { Image(systemName: "chevron.left") }
+                        .accessibilityLabel("Previous formula").disabled(previous == nil)
+                    Text("\(records.count - index) / \(records.count)").font(interfaceStyle.supportingFont).monospacedDigit().foregroundStyle(interfaceStyle.palette.secondaryInk)
+                    Button { if let next { select(next) } } label: { Image(systemName: "chevron.right") }
+                        .accessibilityLabel("Next formula").disabled(next == nil)
+                }
             }
             Spacer()
-            BakerSegmentedPicker(title: "Workspace view", selection: $state.showingHistory,
-                choices: [("Detail", false), ("History", true)])
-                .frame(width: 130, height: 32)
             if !state.showingHistory, !model.formulaInputPending, let id = model.focusedFormulaID {
                 Button { model.editFormula(id) } label: { Label("Edit", systemImage: "square.and.pencil") }
                     .accessibilityLabel("Edit").disabled(result?.phase != .ready)
             }
+            BakerSegmentedPicker(title: "Workspace view", selection: $state.showingHistory,
+                choices: [("Detail", false), ("All Formulas", true)])
+                .frame(width: 208, height: 32)
         }.labelStyle(BakerToolbarLabelStyle(compact: compact)).buttonStyle(BakerButtonStyle()).controlSize(.regular)
-            .foregroundStyle(.primary).disabled(model.busy).padding(.horizontal, 18).padding(.vertical, 12).background(interfaceStyle.palette.sidebar)
+            .foregroundStyle(.primary).disabled(model.busy).bakerHeadingRule()
+            .padding(.horizontal, interfaceStyle.workspaceInset).padding(.top, interfaceStyle.workspaceInset)
     }
     private func preview<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -256,21 +270,28 @@ struct FormulaWorkspace: View {
             .contentShape(Rectangle()).onTapGesture { model.chooseFormulaFormat(id, format) }
             .animation(BakerMotion.selection(reduced: reduceMotion), value: result.copiedFormat)
     }
-    private var inputSlot: some View {
-        HStack(spacing: 24) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Drop a formula image").font(interfaceStyle.emptyStateTitle)
+    private func inputSlot(expanded: Bool) -> some View {
+        VStack(spacing: expanded ? 28 : 12) {
+            if expanded {
+                FormulaSpecimen(format: model.preferredFormulaFormat, latexStyle: model.preferredLatexStyle)
+            }
+            HStack(spacing: 8) {
+                Button { model.capture(scrolling: false, action: .formula) } label: {
+                    Label("Capture Formula", systemImage: "viewfinder")
+                }
+                .labelStyle(BakerToolbarLabelStyle())
+                .buttonStyle(BakerButtonStyle(prominent: true))
                 Button("Choose Image…") { model.openImage(asFormula: true) }
                     .buttonStyle(BakerButtonStyle())
-                    .disabled(model.busy)
             }
-            Spacer(minLength: 0)
-            WorkspaceArtwork(symbol: "sum")
+            .disabled(model.busy)
+            Text("Or drop a formula image here")
+                .font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
         }
-        .padding(.horizontal, 24).padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .bakerDropTarget(active: state.dropTargeted && !model.busy)
+        .padding(.vertical, expanded ? 24 : 12)
+        .frame(maxWidth: .infinity, maxHeight: expanded ? .infinity : nil)
     }
+
     private func select(_ entry: CaptureRecord) {
         state.showingHistory = false
         model.formulaInputPending = false

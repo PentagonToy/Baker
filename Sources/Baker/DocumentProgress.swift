@@ -59,7 +59,7 @@ struct DocumentProgressView: View {
                 let detail = progress.fraction.map { fraction in
                     "\(Int(fraction * 100))% · \(progress.completed)/\(progress.total) pages · \(timing)"
                 } ?? timing
-                Text(detail).font(BakerTypography.supporting.monospacedDigit()).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                Text(detail).font(interfaceStyle.supportingFont.monospacedDigit()).foregroundStyle(interfaceStyle.palette.secondaryInk)
             }
         }
     }
@@ -75,7 +75,7 @@ struct RecognitionProviderLabel: View {
                 .font(.system(size: 12, weight: .medium)).frame(width: 14, height: 14).accessibilityHidden(true)
             Text(provider)
         }
-            .font(BakerTypography.supporting.weight(.semibold)).foregroundStyle(interfaceStyle.palette.success)
+            .font(interfaceStyle.supportingFont.weight(.semibold)).foregroundStyle(interfaceStyle.palette.success)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(interfaceStyle.palette.success.opacity(0.10), in: interfaceStyle.shape(16))
             .background(interfaceStyle.palette.surface, in: interfaceStyle.shape(16))

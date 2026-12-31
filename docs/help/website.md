@@ -12,7 +12,7 @@ After deployment, check the public file or page source and choose **Verify** for
 
 ## Build and publish
 
-The site uses Zensical’s modern theme with separate guide, help and legal sections. Shared artwork is staged from `others/assests` by `tools/docs/build.py`; source Markdown remains usable in GitHub.
+The site uses Zensical’s modern theme with separate guide, help and legal sections. Shared artwork is staged from `others/assets` by `tools/docs/build.py`; source Markdown remains usable in GitHub.
 
 The documentation workflow builds and deploys after relevant changes reach `main`. GitHub Pages must use **GitHub Actions** as its source. A local build needs the pinned `requirements-docs.txt` packages and fresh staging/output directories outside the checkout:
 

@@ -1,15 +1,9 @@
 import AppKit
 
-/// Authoring sources stay under others/assests; packaging copies their rendered resources.
+/// Authoring sources stay under others/assets; packaging copies their rendered resources.
 @MainActor
 enum BakerImages {
     private static var templates: [String: NSImage] = [:]
-    static func appIcon(dark: Bool) -> NSImage? {
-        guard let url = Bundle.main.url(forResource: dark ? "baker_logo_dark" : "baker_logo_light",
-                                        withExtension: "svg", subdirectory: "BakerIcons") else { return nil }
-        return NSImage(contentsOf: url)
-    }
-
     static func template(_ name: String, folder: String = "BakerSymbols", fallback: String, size: CGFloat = 18) -> NSImage? {
         let key = "\(folder)/\(name)/\(size)"
         if let cached = templates[key] { return cached }
@@ -38,7 +32,7 @@ enum BakerImages {
         guard size > 2, source.size.width > 0, source.size.height > 0,
               let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 96, pixelsHigh: 96,
                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                  colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+                  colorSpaceName: .deviceRGB, bitmapFormat: [], bytesPerRow: 0, bitsPerPixel: 32),
               let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
@@ -50,9 +44,13 @@ enum BakerImages {
                     from: .zero, operation: .sourceOver, fraction: 1)
         context.flushGraphics()
         NSGraphicsContext.restoreGraphicsState()
+        // Interleaved 8-bit RGBA. Alpha > 0.02 means at least 6 out of 255.
+        guard let pixels = bitmap.bitmapData else { return nil }
+        let stride = bitmap.bytesPerRow
         var left = 96, top = 96, right = -1, bottom = -1
         for y in 0..<96 {
-            for x in 0..<96 where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.02 {
+            let row = pixels.advanced(by: y * stride)
+            for x in 0..<96 where row[4 * x + 3] >= 6 {
                 left = min(left, x); top = min(top, y); right = max(right, x); bottom = max(bottom, y)
             }
         }

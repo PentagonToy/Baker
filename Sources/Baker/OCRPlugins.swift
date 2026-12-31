@@ -218,7 +218,7 @@ enum OCRPluginJob: String, CaseIterable {
                        let object = try? JSONSerialization.jsonObject(with: data) as? [String: String],
                        let raw = object["url"], let url = PluginSetupWindow.localURL(raw) {
                         guard let self, !Task.isCancelled else { return }
-                        let retro = defaults.string(forKey: PreferenceKeys.interfaceStyle.name) != "modern"
+                        let retro = !["modern", "broadsheet"].contains(defaults.string(forKey: PreferenceKeys.interfaceStyle.name) ?? "retro")
                         setupWindow = PluginSetupWindow(url: url, retro: retro, cancel: { [weak self] in self?.cancel() })
                         setupWindow?.show(); return
                     }
@@ -259,7 +259,7 @@ struct OCRPluginSettings: View {
         BakerSettingsSection {
             Group {
                 Label(plugins.entries.first?.manifest.label ?? "OCR Plugin", systemImage: "puzzlepiece.extension")
-                    .font(BakerTypography.section)
+                    .font(interfaceStyle.sectionFont)
                 if let entry = plugins.entries.first {
                     ForEach(OCRPluginJob.allCases, id: \.rawValue) { job in
                         HStack {
@@ -274,7 +274,7 @@ struct OCRPluginSettings: View {
                         }
                     }
                     Text("Each job has its own priority. Baker handles unsupported jobs and failures.")
-                        .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                        .font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
                     if entry.manifest.configuration != true {
                         HStack {
                             SecureField("API key (optional)", text: $state.apiKey).bakerField()
@@ -304,16 +304,16 @@ struct OCRPluginSettings: View {
                     let usage = plugins.counts[entry.id] ?? OCRPlugins.Counts()
                     Divider()
                     HStack {
-                        Text("Usage").font(BakerTypography.section)
+                        Text("Usage").font(interfaceStyle.sectionFont)
                         Spacer()
-                        Text("Since " + usage.since.formatted(date: .abbreviated, time: .omitted)).font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                        Text("Since " + usage.since.formatted(date: .abbreviated, time: .omitted)).font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
                         Button("Reset…") { state.confirmReset = true }
                     }
                     Text("\(usage.images) images · \(usage.documents) PDFs · \(usage.pages) pages")
-                    Text("Counts jobs completed in Baker.").font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                    Text("Counts jobs completed in Baker.").font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
                 } else {
                     Text("Add one OCR plugin. It can use its own runtime or an online API.")
-                        .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                        .font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
                     Button(action: plugins.add) { Label("Add Plugin ZIP…", systemImage: "plus") }
                         .buttonStyle(BakerButtonStyle(prominent: true))
                 }
@@ -323,14 +323,14 @@ struct OCRPluginSettings: View {
                     Link("Developer Guide", destination: URL(string: "https://pentagontoy.github.io/Baker/help/plugins/#make-a-plugin")!)
                 }
                 Text("Third-party plugins follow their own terms and privacy policies. You are responsible for permissions, costs and use.")
-                    .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
-                if !plugins.message.isEmpty { Text(plugins.message).font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk) }
-                if !state.keyMessage.isEmpty { Text(state.keyMessage).font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk) }
+                    .font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                if !plugins.message.isEmpty { Text(plugins.message).font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk) }
+                if !state.keyMessage.isEmpty { Text(state.keyMessage).font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk) }
             }.disabled(busy || plugins.running || plugins.configuring)
             if plugins.configuring {
                 HStack {
                     ProgressView().controlSize(.small)
-                    Text("Waiting for plugin setup…").font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                    Text("Waiting for plugin setup…").font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
                     Spacer()
                     Button("Cancel Setup", action: plugins.cancel)
                 }

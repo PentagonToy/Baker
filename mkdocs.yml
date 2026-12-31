@@ -8,8 +8,8 @@ use_directory_urls: false
 strict: true
 theme:
   variant: modern
-  logo: others/assests/icons/baker_logo_light.svg
-  favicon: others/assests/icons/baker_logo_light.svg
+  logo: others/assets/icons/baker_logo_light.svg
+  favicon: others/assets/icons/baker_logo_light.svg
   font: false
   palette:
   - media: '(prefers-color-scheme: light)'

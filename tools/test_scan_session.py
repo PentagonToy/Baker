@@ -10,7 +10,7 @@ out=p.parse_args().output.resolve()
 if out==root or root in out.parents:p.error('Keep generated evidence outside the repository')
 out.mkdir(parents=True,exist_ok=True)
 parts=[root/'Sources/BakerCore'/n for n in ['BakerError.swift','OCRLanguages.swift','ScanOptions.swift','ScanDocument.swift']]
-parts += [root/'Sources/Baker'/n for n in ['ScanSession.swift','ScanSetup.swift','Typography.swift','BakerTheme.swift','Preferences.swift','PreferenceBindings.swift','Motion.swift','BakerSegmentedPicker.swift']]
+parts += [root/'Sources/Baker'/n for n in ['ScanSession.swift','ScanSetup.swift','Interface/BakerControls.swift','Interface/BakerTheme.swift','Preferences.swift','PreferenceBindings.swift','Interface/Motion.swift','Interface/BakerSegmentedPicker.swift']]
 source='\n'.join(f.read_text().replace('import BakerCore','') for f in parts)
 method=(root/'Sources/Baker/Workbench+Output.swift').read_text().split('    func cancelJob()')[1].split('    func acceptExport')[0]
 source+='\nextension Workbench {func cancelJob()'+method+'}\n'

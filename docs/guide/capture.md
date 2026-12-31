@@ -4,12 +4,13 @@ Choose a capture action from Baker’s menu-bar icon. Drag to select an area; Es
 
 | Action | Result |
 | --- | --- |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-all-dark.svg"><img src="../../others/assests/symbols/capture-all.svg" width="22" alt="All"></picture> Capture Display | Captures the monitor containing the pointer without dragging |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-area-dark.svg"><img src="../../others/assests/symbols/capture-area.svg" width="22" alt="Area"></picture> Capture Area | Shows an image preview at the bottom left |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-all-dark.svg"><img src="../../others/assets/symbols/capture-all.svg" width="22" alt="All"></picture> Capture Display | Captures the monitor containing the pointer without dragging |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-area-dark.svg"><img src="../../others/assets/symbols/capture-area.svg" width="22" alt="Area"></picture> Capture Area | Shows an image preview at the bottom left |
+| Pick Color | Magnifies the area under the pointer. Click a pixel to copy its sRGB colour as a hex value such as `#0080FF`. Escape preserves the clipboard. No image is saved. |
 | Capture Window… | Captures one selected application window without surrounding desktop content |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-scroll-dark.svg"><img src="../../others/assests/symbols/capture-scroll.svg" width="22" alt="Scrolling"></picture> Capture Scrolling Area | Joins a page as you scroll down |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-text-dark.svg"><img src="../../others/assests/symbols/capture-text.svg" width="22" alt="Text"></picture> Copy Text from Screen | Saves the source and recognises text without a thumbnail |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-formula-dark.svg"><img src="../../others/assests/symbols/capture-formula.svg" width="22" alt="Formula"></picture> Recognise Formula | Saves the source, previews the result under the menu-bar icon and copies the selected format |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-scroll-dark.svg"><img src="../../others/assets/symbols/capture-scroll.svg" width="22" alt="Scrolling"></picture> Capture Scrolling Area | Joins a page as you scroll down |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-text-dark.svg"><img src="../../others/assets/symbols/capture-text.svg" width="22" alt="Text"></picture> Copy Text from Screen | Saves the source and recognises text without a thumbnail |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-formula-dark.svg"><img src="../../others/assets/symbols/capture-formula.svg" width="22" alt="Formula"></picture> Recognise Formula | Saves the source, previews the result under the menu-bar icon and copies the selected format |
 
 Text copies automatically when **Settings → Capture → Copy recognised text** is enabled. Formula always copies the selected format. Review the original, edit the equation and browse history under **Formula** in the workspace. Both save the source in history without a thumbnail. Baker warms text recognition after launch; the first use can still take longer.
 
@@ -68,7 +69,7 @@ Baker workspaces remain visible and can be captured. Thumbnails hide temporarily
 
 ## Repeat an area
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-repeat-dark.svg"><img src="../../others/assests/symbols/capture-repeat.svg" width="22" alt="Repeat Area"></picture> **Capture → Repeat Area** captures the last successfully saved Area, Text or Formula selection again without showing the selector. It creates a new image through the normal save, clipboard and thumbnail flow; it does not rerun the previous OCR action. Assign its own shortcut in **Settings → Shortcuts** for repeated capture workflows.
+<picture><source media="(prefers-color-scheme: dark)" srcset="../assets/symbols/capture-repeat-dark.svg"><img src="../../others/assets/symbols/capture-repeat.svg" width="22" alt="Repeat Area"></picture> **Capture → Repeat Area** captures the last successfully saved Area, Text or Formula selection again without showing the selector. It creates a new image through the normal save, clipboard and thumbnail flow; it does not rerun the previous OCR action. Assign its own shortcut in **Settings → Shortcuts** for repeated capture workflows.
 
 The area follows its original display. Disconnecting or resizing that display disables Repeat Area until a new selection is captured. All, Scrolling and Record leave the remembered area unchanged. The selection stays on this Mac and is excluded from presets.
 

@@ -87,6 +87,7 @@ final class LaunchAtLogin: ObservableObject {
 }
 
 struct LaunchAtLoginSettings: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var controller: LaunchAtLogin
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -95,7 +96,7 @@ struct LaunchAtLoginSettings: View {
             if controller.needsApproval {
                 Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
             }
-            if let error = controller.errorMessage { Text(error).font(BakerTypography.supporting).foregroundStyle(.red).textSelection(.enabled) }
+            if let error = controller.errorMessage { Text(error).font(interfaceStyle.supportingFont).foregroundStyle(.red).textSelection(.enabled) }
         }
         .onAppear { controller.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in controller.refresh() }

@@ -1,13 +1,7 @@
 import SwiftUI
 
-/// A shared minimum for readable controls and supporting text in Baker windows.
 enum BakerTypography {
-    static let control = Font.system(size: 13, weight: .medium)
-    static let body = Font.system(size: 13)
-    static let supporting = Font.system(size: 12)
-    static let section = Font.system(size: 13, weight: .semibold)
     static let figures = Font.system(size: 12, weight: .medium, design: .monospaced)
-    static let sidebar = Font.system(size: 13, weight: .medium)
 }
 
 struct BakerSearchField: View {
@@ -66,21 +60,20 @@ struct BakerButtonStyle: ButtonStyle {
     @Environment(\.isFocused) private var focused
     func makeBody(configuration: Configuration) -> some View {
         let theme = interfaceStyle.palette
-        let passive = interfaceStyle.isRetro ? (configuration.isPressed ? theme.selection : theme.panelHeader) :
-            (configuration.isPressed ? theme.selection : theme.panelHeader)
-        let filled = prominent && (enabled || !interfaceStyle.isRetro)
-        let outline = focused ? (interfaceStyle.isRetro && filled ? theme.selectionForeground : theme.accent) :
-            (filled ? (interfaceStyle.isRetro ? theme.accent : .clear) : theme.border)
-        return configuration.label.font(interfaceStyle.controlFont.weight(interfaceStyle.isRetro && prominent ? .semibold : .medium))
+        let passive = configuration.isPressed ? theme.selection : theme.surface
+        let filled = prominent && enabled
+        let outline = focused ? (filled ? interfaceStyle.actionInk : theme.accent) :
+            (filled ? Color.clear : theme.border.opacity(interfaceStyle.isRetro ? 0.45 : 0.8))
+        return configuration.label.font(interfaceStyle.controlFont.weight(prominent ? .semibold : .medium))
             .lineLimit(1).padding(.horizontal, iconOnly ? 0 : 12)
             .frame(minWidth: 32, maxWidth: iconOnly ? 32 : expands ? .infinity : nil, minHeight: 32, maxHeight: 32)
-            .foregroundStyle(filled ? theme.selectionForeground : (enabled ? theme.ink : theme.secondaryInk))
-            .background(filled ? theme.accent : passive, in: interfaceStyle.shape(8))
+            .foregroundStyle(filled ? interfaceStyle.actionInk : (enabled ? theme.ink : theme.secondaryInk))
+            .background(filled ? interfaceStyle.actionFill : passive, in: interfaceStyle.shape(8))
             .overlay {
                 interfaceStyle.shape(8).strokeBorder(outline, lineWidth: focused ? 2 : 1).allowsHitTesting(false)
             }
             .contentShape(interfaceStyle.shape(8))
-            .opacity(enabled ? (configuration.isPressed && filled ? 0.82 : 1) : interfaceStyle.isRetro ? 1 : 0.4)
+            .opacity(enabled ? (configuration.isPressed && filled ? 0.82 : 1) : 0.58)
     }
 }
 
@@ -88,8 +81,8 @@ struct BakerButtonStyle: ButtonStyle {
 struct BakerToolbarLabelStyle: LabelStyle {
     var compact = false
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 6) {
-            configuration.icon.font(.system(size: 14, weight: .medium)).frame(width: 16, height: 20)
+        HStack(spacing: 8) {
+            configuration.icon.font(.system(size: 16, weight: .regular)).frame(width: 16, height: 20)
             if !compact { configuration.title.fixedSize() }
         }
     }
@@ -99,18 +92,7 @@ struct BakerToggleStyle: ToggleStyle {
     @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     var trailing = false
     @ViewBuilder func makeBody(configuration: Configuration) -> some View {
-        if interfaceStyle.isRetro {
-            ToggleFace(configuration: configuration, trailing: trailing)
-        } else if trailing {
-            HStack {
-                configuration.label
-                Spacer(minLength: 16)
-                Toggle(isOn: configuration.$isOn) { configuration.label }
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
-            }.frame(minHeight: 30)
-        } else {
-            Toggle(configuration).toggleStyle(.checkbox)
-        }
+        ToggleFace(configuration: configuration, trailing: trailing)
     }
 
     private struct ToggleFace: View {
@@ -167,8 +149,8 @@ struct BakerToggleStyle: ToggleStyle {
 }
 
 extension View {
-    func bakerDropTarget(active: Bool, radius: CGFloat = 12) -> some View {
-        modifier(BakerDropTarget(active: active, radius: radius))
+    func bakerDropTarget(active: Bool) -> some View {
+        modifier(BakerDropTarget(active: active))
     }
 
     func bakerField() -> some View { modifier(BakerChrome(role: .field)) }
@@ -180,17 +162,15 @@ extension View {
 private struct BakerDropTarget: ViewModifier {
     @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     let active: Bool
-    let radius: CGFloat
 
     func body(content: Content) -> some View {
         let theme = interfaceStyle.palette
-        let shape = interfaceStyle.shape(radius)
-        let fill = active ? theme.selection : theme.surface
+        let shape = interfaceStyle.shape(12)
         content
-            .background(fill, in: shape)
+            .background(active ? theme.selection : Color.clear, in: shape)
             .overlay {
-                if active || interfaceStyle.isRetro {
-                    shape.strokeBorder(active ? theme.accent : theme.border, lineWidth: active ? 2 : 1)
+                if active {
+                    shape.strokeBorder(theme.accent, lineWidth: 2)
                         .allowsHitTesting(false)
                 }
             }
@@ -207,66 +187,52 @@ private struct BakerChrome: ViewModifier {
         let theme = interfaceStyle.palette
         switch role {
         case .field:
-            if interfaceStyle.isRetro {
-                content.textFieldStyle(.plain)
-                    .padding(.horizontal, 8).frame(minHeight: 30)
-                    .background(theme.surface)
-                    .overlay { Rectangle().strokeBorder(theme.border).allowsHitTesting(false) }
-            } else {
-                content.textFieldStyle(.roundedBorder)
-            }
+            content.textFieldStyle(.plain)
+                .padding(.horizontal, 8).frame(minHeight: 32)
+                .background(theme.surface)
+                .overlay { Rectangle().strokeBorder(theme.border).allowsHitTesting(false) }
         case .navigation(let selected):
-            content.foregroundStyle(selected && interfaceStyle.isRetro ? theme.accent : theme.ink)
-                .background(selected ? theme.selection : .clear,
-                            in: interfaceStyle.shape(8))
+            content.foregroundStyle(selected ? theme.accent : theme.secondaryInk)
                 .overlay(alignment: .leading) {
-                    if selected && interfaceStyle.isRetro {
-                        Rectangle().fill(theme.accent).frame(width: 2).allowsHitTesting(false)
+                    if selected {
+                        Rectangle().fill(theme.accent).frame(width: 3).allowsHitTesting(false)
                     }
                 }
         case .heading:
-            if interfaceStyle.isRetro {
-                content.padding(.bottom, 12).overlay(alignment: .bottom) {
-                    Rectangle().fill(theme.border).frame(height: 1).allowsHitTesting(false)
-                }
-            } else { content }
+            content.padding(.bottom, 12).overlay(alignment: .bottom) { BakerRule() }
         case .sidebar:
             content.overlay(alignment: .trailing) {
-                if interfaceStyle.isRetro { Rectangle().fill(theme.border).frame(width: 1).allowsHitTesting(false) }
+                Rectangle().fill(theme.border.opacity(0.55)).frame(width: 1).allowsHitTesting(false)
             }
         }
     }
 }
 
-/// A ruled heading sets off each flat Retro settings panel.
+struct BakerRule: View {
+    @Environment(\.bakerInterfaceStyle) private var style
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Rectangle().fill(style.isRetro ? style.palette.border : style.palette.ink).frame(height: 1)
+            if !style.isRetro { Rectangle().fill(style.palette.border).frame(height: 1) }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct BakerSettingsSection<Content: View>: View {
     @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     var title: String? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
-        if interfaceStyle.isRetro {
-            VStack(alignment: .leading, spacing: 0) {
-                if let title {
-                    Text(title).font(interfaceStyle.sectionFont)
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(interfaceStyle.palette.panelHeader)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                VStack(alignment: .leading, spacing: 10) { content }
-                    .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 12) {
+            if let title {
+                Text(title).font(interfaceStyle.sectionFont).accessibilityAddTraits(.isHeader)
             }
-            .background(interfaceStyle.palette.surface)
-            .overlay(alignment: .top) {
-                Rectangle().fill(interfaceStyle.palette.border).frame(height: 1).allowsHitTesting(false)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 12) {
-                if let title { Text(title).font(BakerTypography.section).accessibilityAddTraits(.isHeader) }
-                content
-            }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                .background(interfaceStyle.palette.surface, in: interfaceStyle.shape(10))
+            content
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

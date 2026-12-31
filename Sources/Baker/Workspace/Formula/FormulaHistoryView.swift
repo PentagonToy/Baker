@@ -32,7 +32,7 @@ struct FormulaHistoryView: View {
     }
     var body: some View {
         if recent { content }
-        else { ScrollView { content.padding(18) }.scrollContentBackground(.hidden) }
+        else { ScrollView { content.padding(interfaceStyle.workspaceInset) }.scrollContentBackground(.hidden) }
     }
     private var content: some View {
         let filtered = matches
@@ -194,7 +194,7 @@ private struct FormulaHistoryTile: View {
                 BakerMenuItem(selected ? "Delete Selected Formulas…" : "Delete Formula…", enabled: !model.busy, role: .destructive, action: delete)
             }
             .accessibilityValue(selected ? "Selected" : "")
-            .task(id: record.id.uuidString + ":" + String(model.historyRevision)) {
+            .task(id: ThumbnailIdentity(id: record.id, revision: model.historyRevision)) {
                 state.image = nil
                 do {
                     let image = try await model.thumbnail(record)

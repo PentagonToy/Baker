@@ -34,22 +34,24 @@ Task { @MainActor in
   session.start(resume:false)
   while session.resourceState["pendingWork"] as? Bool == true {try! await Task.sleep(for:.milliseconds(10))}
   if !selecting {
-   @MainActor func segments(_ view: NSView) -> [NSSegmentedControl] {
-    (view as? NSSegmentedControl).map { [$0] } ?? view.subviews.flatMap(segments)
-   }
+   precondition(BakerInterfaceStyle(saved: "modern") == .broadsheet)
+   precondition(BakerInterfaceStyle(saved: "broadsheet") == .broadsheet)
+   precondition(BakerInterfaceStyle(saved: "") == .retro)
    for style in BakerInterfaceStyle.allCases {
     let host = NSHostingView(rootView: ScanSetup(session: session).environment(\.bakerInterfaceStyle, style))
     host.frame = NSRect(x: 0, y: 0, width: 620, height: 440)
+    let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.contentView = host
     host.layoutSubtreeIfNeeded()
-    if style == .modern {
-     guard let control = segments(host).first(where: { $0.segmentCount == 3 }) else {
-      preconditionFailure("Modern uses a native next-page control")
-     }
-     precondition((0..<3).map { control.label(forSegment: $0) ?? "" } == ["→", "↓", "Click"])
-     precondition(control.segmentDistribution == .fillEqually)
-    } else {
-     precondition(segments(host).isEmpty, "Retro uses square SwiftUI controls")
+    let children = (host.accessibilityChildren() ?? []).map { $0 as AnyObject }
+    guard let group = children.first(where: { $0.accessibilityLabel?() == "Next-page action" }) else {
+     preconditionFailure("Missing next-page picker")
     }
+    let buttons = (group.accessibilityChildren?() ?? []).map { $0 as AnyObject }
+    precondition(buttons.compactMap { $0.accessibilityLabel?() } == ["→", "↓", "Click"])
+    let frames = buttons.compactMap { $0.accessibilityFrame?() }
+    precondition(frames.count == 3 && frames.allSatisfy { $0.height == 32 && abs($0.width - frames[0].width) <= 1 })
+    precondition(frames[0].maxX <= frames[1].minX && frames[1].maxX <= frames[2].minX)
     let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
     host.cacheDisplay(in: host.bounds, to: bitmap)
     try! bitmap.representation(using: .png, properties: [:])!.write(to: root.appendingPathComponent("setup-\(style.rawValue).png"))

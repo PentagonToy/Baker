@@ -468,9 +468,9 @@ struct ScrollControls: View {
             }.disabled(session.count == 0 || session.state != .capturing)
             Spacer(minLength: 4)
             VStack(alignment: .leading, spacing: 1) {
-                Text(session.caption).font(BakerTypography.supporting)
+                Text(session.caption).font(interfaceStyle.supportingFont)
                 Text("\(session.width) × \(session.height) px")
-                    .font(BakerTypography.supporting.monospacedDigit()).foregroundStyle(.secondary)
+                    .font(interfaceStyle.supportingFont.monospacedDigit()).foregroundStyle(.secondary)
             }.lineLimit(1).help(session.message).frame(maxWidth: .infinity, alignment: .leading)
             Button(action: session.finish) { Text("Done").frame(width: 44) }
                 .buttonStyle(BakerButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)

@@ -17,7 +17,7 @@ struct FormulaResultCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("Formula", systemImage: "sum").font(BakerTypography.section)
+                Label("Formula", systemImage: "sum").font(interfaceStyle.sectionFont)
                 Spacer()
                 if let provider = result.recognitionProvider { RecognitionProviderLabel(provider: provider) }
                 if result.phase == .recognising { ProgressView().controlSize(.small) }
@@ -32,12 +32,12 @@ struct FormulaResultCard: View {
             Group {
                 switch result.phase {
                 case .recognising:
-                    VStack(spacing: 8) { Text("Recognising equation…").font(BakerTypography.body); Text(result.recognitionMessage).font(BakerTypography.supporting).foregroundStyle(.secondary) }
+                    VStack(spacing: 8) { Text("Recognising equation…").font(interfaceStyle.bodyFont); Text(result.recognitionMessage).font(interfaceStyle.supportingFont).foregroundStyle(.secondary) }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .failed:
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("Could not recognise this equation", systemImage: "exclamationmark.triangle").font(BakerTypography.body.weight(.medium))
-                        ScrollView { Text(result.error).font(BakerTypography.supporting).textSelection(.enabled) }
+                        Label("Could not recognise this equation", systemImage: "exclamationmark.triangle").font(interfaceStyle.bodyFont.weight(.medium))
+                        ScrollView { Text(result.error).font(interfaceStyle.supportingFont).textSelection(.enabled) }
                         FormulaFailureActions(model: model, record: record, failure: result.failure)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 case .ready:
@@ -66,9 +66,9 @@ struct FormulaResultCard: View {
                             selection: Binding(get: { result.style }, set: { model.chooseLatexStyle(record.id, $0) }),
                             choices: LatexCopyStyle.allCases.map { ($0.rawValue, $0) }).frame(maxWidth: 220)
                     } else if result.format == .keynote {
-                        Text(result.keynoteWarning.isEmpty ? "Keynote LaTeX · no delimiters" : "Check compatibility").font(BakerTypography.supporting).foregroundStyle(.secondary).help(result.keynoteWarning)
+                        Text(result.keynoteWarning.isEmpty ? "Keynote LaTeX · no delimiters" : "Check compatibility").font(interfaceStyle.supportingFont).foregroundStyle(.secondary).help(result.keynoteWarning)
                     } else if result.format == .unicode {
-                        Text("Editable Unicode · layout approximated").font(BakerTypography.supporting).foregroundStyle(.secondary).help(result.warning)
+                        Text("Editable Unicode · layout approximated").font(interfaceStyle.supportingFont).foregroundStyle(.secondary).help(result.warning)
                     }
                     Spacer(minLength: 0)
                     Button("Edit…") { model.editFormula(record.id) }.buttonStyle(.plain).disabled(model.busy)
@@ -76,18 +76,18 @@ struct FormulaResultCard: View {
                 HStack(spacing: 8) {
                     Label(result.copyStatus.isEmpty ? "Ready" : result.copyStatus,
                           systemImage: result.copyStatus.contains("failed") ? "exclamationmark.circle" : "checkmark.circle.fill")
-                        .font(BakerTypography.supporting).foregroundStyle(.secondary).lineLimit(1)
+                        .font(interfaceStyle.supportingFont).foregroundStyle(.secondary).lineLimit(1)
                     Spacer(minLength: 8)
                     Button("Copy") { model.copyFormula(record.id) }
                         .buttonStyle(BakerButtonStyle(prominent: true)).tint(interfaceStyle.palette.accent).fixedSize()
                 }
             } else {
                 Text(result.phase == .recognising ? "The selected format will copy automatically." : (model.isPending(record) ? "Save the capture to keep it in history." : "The original capture is saved in history."))
-                    .font(BakerTypography.supporting).foregroundStyle(.secondary)
+                    .font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
             }
         }
-        .padding(14).background(interfaceStyle.isRetro ? AnyShapeStyle(interfaceStyle.palette.surface) : AnyShapeStyle(.regularMaterial), in: interfaceStyle.shape(14))
-        .overlay(interfaceStyle.shape(14).strokeBorder(interfaceStyle.isRetro ? interfaceStyle.palette.border : .white.opacity(0.2), lineWidth: 1))
+        .padding(14).background(interfaceStyle.palette.surface, in: interfaceStyle.shape(14))
+        .overlay(interfaceStyle.shape(14).strokeBorder(interfaceStyle.palette.border, lineWidth: 1))
         .padding(3)
         .accessibilityElement(children: .contain).accessibilityLabel("Formula result")
     }
@@ -95,12 +95,13 @@ struct FormulaResultCard: View {
 
 /// Recovery stays explicit: retry transient errors, prepare models, or choose a new input.
 struct FormulaFailureActions: View {
+    @Environment(\.bakerInterfaceStyle) private var interfaceStyle
     @ObservedObject var model: Workbench
     let record: CaptureRecord
     let failure: BakerError?
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let suggestion = failure?.recoverySuggestion { Text(suggestion).font(BakerTypography.supporting) }
+            if let suggestion = failure?.recoverySuggestion { Text(suggestion).font(interfaceStyle.supportingFont) }
             if let page = failure?.recovery.settingsPage {
                 Button("Open Settings") { model.onSettingsNeeded?(page) }
             } else if failure?.isRetryable == true {

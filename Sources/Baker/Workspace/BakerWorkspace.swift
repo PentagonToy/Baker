@@ -20,13 +20,22 @@ enum BakerWorkspaceRoute: String, CaseIterable {
         }
     }
 
+    var shortTitle: String {
+        switch self {
+        case .files, .formula: rawValue
+        case .text: "Text"
+        case .history: "History"
+        case .exports: "Export"
+        }
+    }
+
     var symbol: String {
         switch self {
         case .files: return "folder"
         case .formula: return "sum"
         case .text: return "text.alignleft"
         case .exports: return "doc.badge.arrow.up"
-        case .history: return "photo.stack"
+        case .history: return "clock.arrow.circlepath"
         }
     }
 }
@@ -61,7 +70,7 @@ struct BakerWorkspace: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            sidebar
+            workspaceRail
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(interfaceStyle.palette.background)
@@ -74,59 +83,47 @@ struct BakerWorkspace: View {
         }
     }
 
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            group("Tools", routes: [.files, .formula])
-            group("Results", routes: [.history, .text, .exports])
-            Spacer(minLength: 0)
-
-            Button {
-                model.onSettingsNeeded?(.general)
-            } label: {
-                Label("Settings", systemImage: "gearshape")
-                    .font(interfaceStyle.controlFont)
-                    .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
-                    .padding(.horizontal, 9)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 10).padding(.vertical, 16)
-        .frame(width: 166)
-        .background(interfaceStyle.palette.sidebar)
-        .bakerSidebarRule()
-    }
-
-    private func group(_ title: String, routes: [BakerWorkspaceRoute]) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(interfaceStyle.isRetro ? title.uppercased() : title)
-                .font(interfaceStyle.chromeFont(size: 11, weight: .semibold))
-                .tracking(interfaceStyle.isRetro ? 1.2 : 0)
-                .foregroundStyle(interfaceStyle.palette.secondaryInk).padding(.leading, 7)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(routes, id: \.self) { route in
+    private var workspaceRail: some View {
+        let theme = interfaceStyle.palette
+        return VStack(spacing: 4) {
+            ForEach([BakerWorkspaceRoute.files, .formula, .text, .history, .exports], id: \.self) { route in
                 let selected = navigation.route == route
-                Button {
-                    navigation.open(route, in: inbox.presentationWindow)
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: route.symbol).frame(width: 16).accessibilityHidden(true)
-                        Text(route == .history ? "History" : route.rawValue).lineLimit(1)
-                        Spacer(minLength: 0)
-                        if route == .files && inbox.running {
-                            ProgressView().controlSize(.mini).accessibilityLabel("Processing files")
-                        }
-                    }
-                    .font(interfaceStyle.chromeFont(size: 12, weight: selected ? .semibold : .regular))
-                    .padding(.horizontal, 9).frame(minHeight: 34)
-                    .contentShape(Rectangle())
+                Button { navigation.open(route, in: inbox.presentationWindow) } label: {
+                    railLabel(route.shortTitle, symbol: route.symbol, processing: route == .files && inbox.running)
+                        .bakerNavigationSelection(selected)
                 }
-                .buttonStyle(.plain)
-                .bakerNavigationSelection(selected)
+                .help(route.rawValue)
                 .accessibilityLabel(route.rawValue)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
+            Spacer(minLength: 8)
+            Button { model.onSettingsNeeded?(.general) } label: {
+                railLabel("Settings", symbol: "gearshape").foregroundStyle(theme.secondaryInk)
+            }
+            .help("Settings")
         }
+        .buttonStyle(.plain)
+        .padding(.vertical, 12)
+        .frame(width: 88)
+        .background(theme.sidebar)
+        .bakerSidebarRule()
+    }
+
+    private func railLabel(_ title: String, symbol: String, processing: Bool = false) -> some View {
+        VStack(spacing: 8) {
+            Group {
+                if processing {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: symbol).font(.system(size: 16, weight: .regular))
+                }
+            }
+            .frame(width: 20, height: 20).accessibilityHidden(true)
+            Text(title).font(interfaceStyle.supportingFont).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity).frame(height: 64)
+        .contentShape(Rectangle())
+        .accessibilityValue(processing ? "Processing files" : "")
     }
 
     @ViewBuilder private var content: some View {
@@ -147,7 +144,7 @@ struct BakerWorkspace: View {
                     Text("No export yet").font(interfaceStyle.emptyStateTitle)
                     Button("Open Files") { navigation.open(.files, in: inbox.presentationWindow) }
                         .buttonStyle(BakerButtonStyle(prominent: true))
-                }.padding(24)
+                }.padding(interfaceStyle.workspaceInset)
             } else {
                 ExportView(model: model)
             }
@@ -182,7 +179,7 @@ private struct ExportView: View {
                         .disabled(model.busy || model.exportURL == nil)
                 }
             }.buttonStyle(BakerButtonStyle())
-        }.padding(24).frame(minWidth: 420, minHeight: 240).background(interfaceStyle.palette.background)
+        }.padding(interfaceStyle.workspaceInset).frame(minWidth: 420, minHeight: 240).background(interfaceStyle.palette.background)
     }
 }
 
@@ -213,7 +210,7 @@ private struct TextResultView: View {
                 Text(model.status).font(interfaceStyle.supportingFont).foregroundStyle(.secondary)
             }
         }
-        .padding(20).buttonStyle(BakerButtonStyle())
+        .padding(interfaceStyle.workspaceInset).buttonStyle(BakerButtonStyle())
     }
 }
 
@@ -247,6 +244,6 @@ private struct FormulaSourceEditor: View {
                 .disabled(model.busy || (!editsUnicode && model.latex.isEmpty))
             }
         }
-        .padding(20).buttonStyle(BakerButtonStyle())
+        .padding(interfaceStyle.workspaceInset).buttonStyle(BakerButtonStyle())
     }
 }

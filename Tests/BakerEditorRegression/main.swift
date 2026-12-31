@@ -83,6 +83,12 @@ func check(_ condition: Bool, _ message: String) {
         check(live.resolve(screens: []) == nil, "Disconnected display is unavailable")
     }
     check(CaptureShortcuts.actions.map(\.0).prefix(7) == ["area", "scroll", "text", "formula", "video", "gif", "all"], "Existing hot-key numeric IDs remain stable")
+    let shifted = CaptureShortcut(keyCode: 25, modifiers: UInt32(controlKey | shiftKey), label: "⌃⇧(")
+    check(shifted.displayLabel == "⌃⇧" + shifted.menuKey.uppercased(), "Shortcut labels use the menu's unshifted key")
+    for (code, label) in [(48, "⌃⇥"), (49, "⌃Space"), (51, "⌃⌫"), (122, "⌃F1"), (123, "⌃←")] {
+        let shortcut = CaptureShortcut(keyCode: UInt32(code), modifiers: UInt32(controlKey), label: label)
+        check(shortcut.displayLabel == label, "Named keys keep their readable labels")
+    }
     check(CaptureShortcuts.actions[7].0 == "repeat", "Repeat Area retains its separately configurable shortcut ID")
     print("Passed \(checks) editor/palette/repeat-area checks")
 }

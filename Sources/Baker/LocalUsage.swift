@@ -37,11 +37,11 @@ struct LocalUsageSettings: View {
     var body: some View {
         BakerSettingsSection {
             HStack {
-                Text("Usage").font(BakerTypography.section)
+                Text("Usage").font(interfaceStyle.sectionFont)
                 RecognitionProviderLabel(provider: "Baker · Local")
                 Spacer()
                 Text("Since " + usage.counts.since.formatted(date: .abbreviated, time: .omitted))
-                    .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                    .font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
                 Button("Reset…") { state.confirmReset = true }.disabled(busy).accessibilityLabel("Reset usage")
             }
             Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
@@ -50,7 +50,7 @@ struct LocalUsageSettings: View {
                 row("PDF pages", usage.counts.localPages)
             }
             Text("Completed on this Mac. Images include text and formula recognition.")
-                .font(BakerTypography.supporting).foregroundStyle(interfaceStyle.palette.secondaryInk)
+                .font(interfaceStyle.supportingFont).foregroundStyle(interfaceStyle.palette.secondaryInk)
         }.alert("Reset usage?", isPresented: $state.confirmReset) {
             Button("Cancel", role: .cancel) {}
             Button("Reset Usage", role: .destructive, action: usage.reset)

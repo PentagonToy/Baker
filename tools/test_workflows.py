@@ -12,9 +12,9 @@ if output == ROOT or ROOT in output.parents:
     parser.error('Keep evidence outside the repository')
 output.mkdir(parents=True, exist_ok=True)
 parts = sorted((ROOT / 'Sources/BakerCore').glob('*.swift'))
-parts += [ROOT / 'Sources/Baker' / name for name in ['CaptureStore.swift','ThumbnailRequests.swift','CaptureLibrary.swift','ClipboardCoordinator.swift','FormulaResponse.swift','RecognitionCoordinator.swift','DocumentCoordinator.swift','FileExportCoordinator.swift','Motion.swift']]
+parts += [ROOT / 'Sources/Baker' / name for name in ['CaptureStore.swift','ThumbnailRequests.swift','CaptureLibrary.swift','ClipboardCoordinator.swift','FormulaResponse.swift','RecognitionCoordinator.swift','DocumentCoordinator.swift','FileExportCoordinator.swift','Interface/Motion.swift']]
 source = '\n'.join(p.read_text().replace('import BakerCore\n','').replace('Bundle.module','Bundle.main') for p in parts)
-history = (ROOT / 'Sources/Baker/CaptureHistoryView.swift').read_text()
+history = (ROOT / 'Sources/Baker/Workspace/CaptureHistoryView.swift').read_text()
 source += history[history.index('enum CaptureHistoryFilter:'):history.index('@MainActor final class CaptureHistoryState')]
 source += (ROOT / 'Tests/BakerWorkflowRegression/main.swift').read_text()
 script = output / 'workflows.swift'

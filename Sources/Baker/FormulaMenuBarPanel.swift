@@ -11,34 +11,10 @@ final class FormulaMenuBarPanel {
 
     func show(model: Workbench, record: CaptureRecord, anchor: NSStatusBarButton?) {
         dismiss()
-        let buttonWindow = anchor?.window
-        let buttonFrame = anchor.flatMap { button in
-            button.window.map { $0.convertToScreen(button.convert(button.bounds, to: nil)) }
+        let result = MenuBarPanel.make(anchor: anchor, title: "Baker · Formula Result", size: CGSize(width: 384, height: 240)) {
+            FormulaMenuBarResult(model: model, record: record) { [weak self] in self?.dismiss() }
         }
-        let pointer = NSEvent.mouseLocation
-        guard let screen = buttonWindow?.screen ?? NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
-        let visible = screen.visibleFrame
-        let size = CGSize(width: min(384, visible.width - 16), height: min(240, visible.height - 16))
-        let top = min(visible.maxY, buttonFrame?.minY ?? visible.maxY) - 5
-        let centre = buttonFrame?.midX ?? (visible.maxX - size.width / 2 - 8)
-        let x = min(max(centre - size.width / 2, visible.minX + 8), visible.maxX - size.width - 8)
-        let y = max(visible.minY + 8, top - size.height)
-        let frame = CGRect(origin: CGPoint(x: x, y: y), size: size)
-        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
-                            backing: .buffered, defer: false)
-        panel.title = "Baker · Formula Result"
-        panel.isReleasedWhenClosed = false
-        panel.becomesKeyOnlyIfNeeded = true
-        panel.hidesOnDeactivate = false
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.level = .popUpMenu
-        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = CaptureHostingView(rootView: FormulaMenuBarResult(model: model, record: record) { [weak self] in
-            self?.dismiss()
-        })
-        panel.setFrame(frame, display: false)
+        guard let panel = result else { return }
         self.panel = panel
         installDismissalMonitors()
         panel.orderFrontRegardless()

@@ -28,7 +28,7 @@ import WebKit
         let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancelSetup))
         let passwordsButton = NSButton(title: "Passwords…", target: self, action: #selector(openPasswords))
         for button in [cancelButton, passwordsButton] {
-            button.bezelStyle = retro ? .smallSquare : .rounded
+            button.bezelStyle = .smallSquare
             if retro { button.font = .monospacedSystemFont(ofSize: 12, weight: .medium) }
         }
         passwordsButton.toolTip = "Open Apple Passwords to choose saved account details."
